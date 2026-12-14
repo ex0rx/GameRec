@@ -22,6 +22,16 @@ Live synthetic requests passed Groq's structured-output validation for search an
 
 The launch requirements are semantic Discover, original hybrid recommendations, Steam login and sync, preferences, details, saved games and both explanation flows. New hosted accounts start fresh. Local development continues to use Docker Compose, local Qdrant, the HTTP embeddings container and Ollama by default.
 
+## Free-tier capacity check
+
+| Provider | Verified usage and limits |
+| --- | --- |
+| Neon | A read-only query on 14 December 2026 returned 151,030 games, 151,030 vectors and zero users. PostgreSQL measured 613,376,000 bytes, with a project branch limit of 1,073,741,824 bytes. The project's API reported 3,356,138,938 bytes of client egress after migration and rehearsals. That is about 67% of the published 5 GB monthly transfer allowance, with the period ending at 00:00 UTC on 1 January 2027. The Free plan also includes 100 CU-hours per project per month. Exhausting compute or transfer suspends compute until the allowance resets. [Neon plan limits](https://neon.com/docs/introduction/plans#what-are-the-limits-and-quotas-for-the-free-plan) · [Neon project API schema](https://github.com/neondatabase/neon-api-python/blob/main/v2.json) |
+| Qdrant | The Free cluster was healthy. Its summary showed 356 MiB of 4 GiB disk used and 489 MiB of 1 GiB RAM used, including cache. These are short-term measurements after indexing. MiniLM inference uses Qdrant's included hosted model. [Free cluster resources](https://qdrant.tech/documentation/cloud/getting-started/) · [Qdrant Cloud Inference](https://qdrant.tech/documentation/embeddings/qdrant-cloud-inference/) |
+| Groq | The configured `openai/gpt-oss-20b` endpoint returned HTTP 200 for a synthetic request. Its response headers reported 100 requests per day and 8,000 tokens per minute, matching the published Free plan limits. The request used no account history. Zero Data Retention still needs owner confirmation before testing with real history. [Groq limits](https://console.groq.com/docs/rate-limits) · [Groq Data Controls](https://console.groq.com/docs/your-data) |
+
+Use the verified catalogue for this release. A full PostgreSQL read-back or Qdrant reindex reads the catalogue over the network and can consume a substantial share of Neon’s remaining allowance. During launch, use bounded readiness and public journey checks and confirm transfer again after the first release.
+
 ## Changes
 
 - Added a Python 3.13 production Docker image using locked runtime dependencies, a non-root user and one Uvicorn worker. Render sets the port, checks `/health` and uses manual deploys. The build context excludes local configuration, test data and artifacts.

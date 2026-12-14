@@ -3,7 +3,7 @@ services:
     name: gamerec-api
     runtime: docker
     plan: free
-    region: singapore
+    region: oregon
     dockerfilePath: ./Dockerfile.production
     healthCheckPath: /health
     autoDeployTrigger: "off"

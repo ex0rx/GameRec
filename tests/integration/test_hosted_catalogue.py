@@ -2,8 +2,10 @@ import hashlib
 from datetime import UTC, date, datetime
 from io import BytesIO
 
+import httpx
 import pytest
 from qdrant_client import AsyncQdrantClient
+from qdrant_client.http.exceptions import ResponseHandlingException
 from sqlalchemy import select, text
 
 from gamerec.core.config import settings
@@ -101,30 +103,56 @@ async def test_import_is_idempotent_and_rolls_back_a_conflicting_batch(
             {"revision": catalogue.REVISION},
         )
 
-    await catalogue.import_catalogue(verified_bundle(game_pair(1001)))
+    await catalogue.import_catalogue(verified_bundle(game_pair(1001), game_pair(1002)))
     path = tmp_path / "catalogue.jsonl"
     exported = await catalogue.export_catalogue(path)
     verified = BytesIO()
     with path.open("rb") as source:
         manifest = catalogue.verify_bundle(source, verified)
     assert exported == manifest | {"skipped": 0}
-    assert manifest["count"] == 1
+    assert manifest["count"] == 2
     await catalogue.import_catalogue(verified)
 
-    monkeypatch.setattr(
-        catalogue, "get_qdrant_client", lambda: AsyncQdrantClient(location=":memory:")
+    client = AsyncQdrantClient(location=":memory:")
+    upsert = client.upsert
+    timed_out = False
+    writes = []
+
+    async def upsert_once_then_timeout(collection_name, points, **kwargs):
+        nonlocal timed_out
+        ids = [point.id for point in points]
+        writes.extend(ids)
+        response = await upsert(collection_name, points, **kwargs)
+        if ids == [1001] and not timed_out:
+            timed_out = True
+            raise ResponseHandlingException(httpx.ReadTimeout("Synthetic timeout"))
+        return response
+
+    monkeypatch.setattr(client, "upsert", upsert_once_then_timeout)
+    monkeypatch.setattr(catalogue, "get_qdrant_client", lambda: client)
+    assert (
+        await catalogue.index_catalogue(
+            verified, manifest, batch_size=1, concurrent_batches=2
+        )
+        == f"gamerec-hosted-{manifest['sha256'][:12]}"
     )
-    assert await catalogue.index_catalogue(verified, manifest) == (
-        f"gamerec-hosted-{manifest['sha256'][:12]}"
-    )
+    assert timed_out and sorted(writes) == [1001, 1002]
 
     with pytest.raises(ValueError, match="conflicting for app 1001"):
         await catalogue.import_catalogue(
-            verified_bundle(game_pair(1001, name="Conflicting title"), game_pair(1002))
+            verified_bundle(
+                game_pair(1001, name="Conflicting title"),
+                game_pair(1002),
+                game_pair(1003),
+            )
         )
 
     async with pg_sessions.begin() as db:
         names = (await db.scalars(select(Game.name))).all()
-        embeddings = (await db.scalars(select(GameEmbedding.steam_app_id))).all()
-    assert names == ["A catalogue game"]
-    assert embeddings == [1001]
+        embeddings = (
+            await db.scalars(
+                select(GameEmbedding.steam_app_id).order_by(GameEmbedding.steam_app_id)
+            )
+        ).all()
+    assert names == ["A catalogue game", "A catalogue game"]
+    assert embeddings == [1001, 1002]

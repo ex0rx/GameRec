@@ -15,7 +15,11 @@ from tempfile import NamedTemporaryFile, TemporaryFile
 from typing import BinaryIO
 
 import httpx
-from qdrant_client.http.exceptions import ApiException, ResponseHandlingException
+from qdrant_client.http.exceptions import (
+    ApiException,
+    ResponseHandlingException,
+    UnexpectedResponse,
+)
 from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
@@ -317,6 +321,7 @@ async def import_catalogue(file: BinaryIO) -> None:
             await db.execute(
                 insert(Game).on_conflict_do_nothing(index_elements=[Game.steam_app_id]),
                 [game for game, _ in batch],
+                execution_options={"render_nulls": True},
             )
             await db.execute(
                 insert(GameEmbedding).on_conflict_do_nothing(
@@ -338,24 +343,35 @@ async def import_catalogue(file: BinaryIO) -> None:
             raise ValueError("PostgreSQL counts do not match the catalogue manifest")
 
 
-async def index_catalogue(file: BinaryIO, manifest: dict) -> str:
+async def index_catalogue(
+    file: BinaryIO,
+    manifest: dict,
+    *,
+    batch_size: int = BATCH_SIZE,
+    concurrent_batches: int = 1,
+    timeout_seconds: int | None = None,
+) -> str:
     collection = f"gamerec-hosted-{manifest['sha256'][:12]}"
     async with SessionLocal.begin() as db:
         await db.execute(
             text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         )
         await require_revision(db)
-        for batch in batched(records(file), BATCH_SIZE):
+        for batch in batched(records(file), batch_size):
             await verify_postgres_batch(db, batch)
 
     expected_ids = {game["steam_app_id"] for game, _ in records(file)}
-    client = get_qdrant_client()
+    client = (
+        get_qdrant_client()
+        if timeout_seconds is None
+        else get_qdrant_client(timeout=timeout_seconds)
+    )
     try:
         await ensure_game_collection(client, collection_name=collection)
         offset = None
         while True:
             points, offset = await scroll_game_points(
-                client, collection_name=collection, batch_size=BATCH_SIZE, offset=offset
+                client, collection_name=collection, batch_size=batch_size, offset=offset
             )
             if any(point.id not in expected_ids for point in points):
                 raise ValueError(
@@ -365,7 +381,7 @@ async def index_catalogue(file: BinaryIO, manifest: dict) -> str:
                 break
         await ensure_game_payload_indexes(client, collection_name=collection)
 
-        for batch in batched(records(file), BATCH_SIZE):
+        async def write_and_verify(batch: tuple) -> None:
             points = build_qdrant_points(
                 [
                     EmbeddingSyncRecord(
@@ -400,6 +416,31 @@ async def index_catalogue(file: BinaryIO, manifest: dict) -> str:
                 for point in points
             ):
                 raise ValueError("Qdrant point verification failed")
+
+        async def retry_batch(batch: tuple) -> None:
+            for attempt in range(4):
+                try:
+                    await write_and_verify(batch)
+                    return
+                except UnexpectedResponse as exc:
+                    if attempt == 3 or exc.status_code not in {429, 500, 502, 503, 504}:
+                        raise
+                except ResponseHandlingException as exc:
+                    if attempt == 3 or not isinstance(exc.source, httpx.TransportError):
+                        raise
+                # Recheck point identity on each attempt. A timed-out upsert
+                # may already have succeeded at the server.
+                await asyncio.sleep(2**attempt)
+
+        for group in batched(batched(records(file), batch_size), concurrent_batches):
+            # Each batch has distinct app IDs. Bound in-flight work while
+            # waiting for the network rather than sharing a database session.
+            results = await asyncio.gather(
+                *(retry_batch(batch) for batch in group), return_exceptions=True
+            )
+            for result in results:
+                if isinstance(result, BaseException):
+                    raise result
 
         count = await client.count(collection, exact=True)
         if count.count != manifest["count"]:
@@ -437,7 +478,18 @@ async def execute(args: argparse.Namespace) -> dict:
         if args.command == "import":
             await import_catalogue(verified)
             return manifest
-        return manifest | {"collection": await index_catalogue(verified, manifest)}
+        if not 1 <= args.batch_size <= 1024:
+            raise ValueError("Index batch size must be between 1 and 1024")
+        if args.timeout_seconds is not None and not 5 <= args.timeout_seconds <= 120:
+            raise ValueError("Index timeout must be between 5 and 120 seconds")
+        collection = await index_catalogue(
+            verified,
+            manifest,
+            batch_size=args.batch_size,
+            concurrent_batches=args.concurrent_batches,
+            timeout_seconds=args.timeout_seconds,
+        )
+        return manifest | {"collection": collection}
 
 
 def main() -> None:
@@ -448,6 +500,12 @@ def main() -> None:
         subparser.add_argument("bundle", type=Path)
         if command in ("import", "index"):
             subparser.add_argument("--target-host", required=True)
+        if command == "index":
+            subparser.add_argument("--batch-size", type=int, default=BATCH_SIZE)
+            subparser.add_argument(
+                "--concurrent-batches", type=int, choices=range(1, 5), default=1
+            )
+            subparser.add_argument("--timeout-seconds", type=int)
     try:
         result = asyncio.run(execute(parser.parse_args()))
     except (ValueError, TypeError) as exc:

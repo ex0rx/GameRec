@@ -1,15 +1,18 @@
 import { RefreshCw } from 'lucide-react'
 import { librarySyncErrorMessage } from '../../api/client'
+import { hostedDeployment } from '../../api/hosted'
 import { useSyncSteamLibrary } from './useSyncSteamLibrary'
 
 export function LibrarySyncAction({
   steamId,
   onRefresh,
   isRefreshing,
+  pendingMessage = 'Syncing with Steam. Your stored library stays available below.',
 }: {
   steamId: string
   onRefresh: () => void
   isRefreshing: boolean
+  pendingMessage?: string
 }) {
   const sync = useSyncSteamLibrary(steamId)
   return (
@@ -20,7 +23,7 @@ export function LibrarySyncAction({
       </button>
       <p className="library-sync-note">Refresh recorded games and playtime from Steam.</p>
       {sync.isPending && (
-        <p role="status">Syncing with Steam. Your stored library stays available below.</p>
+        <p role="status">{pendingMessage}{hostedDeployment && ' If GameRec was idle, it may take about a minute to start.'}</p>
       )}
       {sync.data && (
         <div role="status">

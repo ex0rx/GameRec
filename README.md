@@ -1,12 +1,24 @@
 # GameRec
 
+See the [deployment report and runbook](docs/DEPLOYMENT_REPORT.md) for the
+free-tier portfolio release, verification results, and recovery instructions.
+
 **Current access policy:** Library, preferences, sync and personalised recommendations
 require a matching Steam session. Public discovery/search/explanations remain open.
 Use **Sign in with Steam** in the app; Library and Recommendations automatically
 use the verified account through either sidebar link. See [Phase 2C](#steam-login-and-account-experience--phase-2c).
+See [Phase 2D](#authentication-and-personalisation-verification--phase-2d) for verification.
 Earlier phase results below are historical; ID-only live launchers are retired.
 
 ## Discovery frontend — Phase 1
+
+Natural-language Discover search is temporarily paused and its navigation link
+is hidden. Title autocomplete still opens game details, and the search API
+remains available.
+To restore Discover search or run the browser tests for its search flows, set
+`VITE_DISCOVER_SEARCH_ENABLED=true` in the repository's `.env` and run
+`docker compose --profile frontend up -d frontend`. Standalone Vite reads the
+same setting from `frontend/.env` at startup or build time.
 
 A React + strict TypeScript discovery interface lives in `frontend/`. Vite and
 Tailwind provide the development/build foundation, React Router keeps search
@@ -734,7 +746,7 @@ configure the private backend `.env` (these values contain no Steam credentials)
 AUTH_ENABLED=true
 AUTH_PUBLIC_BASE_URL=http://localhost:5173/api
 AUTH_FRONTEND_ORIGIN=http://localhost:5173
-AUTH_SUCCESS_PATH=/discover
+AUTH_SUCCESS_PATH=/
 AUTH_SESSION_TTL_SECONDS=604800
 AUTH_LOGIN_TTL_SECONDS=600
 AUTH_COOKIE_SECURE=false
@@ -1161,6 +1173,447 @@ Report only completed steps and safe statuses. Existing recommendation relevance
 and explanation-quality ratings remain pending. No algorithms, ingestion policy,
 new profile APIs or dependencies were added. CI stays intentionally removed.
 
+## Authentication and personalisation verification — Phase 2D
+
+Phase 2D adds verification, not a new product flow. The repository's auth/session,
+owner/CSRF, sync and feedback tests are reused. A connected PostgreSQL journey now
+starts at the real login/callback verifier, commits one mocked-HTTP Steam import,
+exercises one high-playtime game's Unrated → Liked → Disliked → Unrated lifecycle,
+requests the real recommendation API at each stage and verifies logout revocation.
+No sessions are seeded or authentication bypassed in this journey. Steam/Qdrant HTTP
+and post-import enrichment are mocked; application services and PostgreSQL are real.
+
+A separate coherent Playwright journey uses stateful API fixtures, native browser
+navigation/cookies and UI clicks. It verifies sync, reload persistence, feedback,
+sidebar recommendations/refresh and logout. Expected request counts are eight
+Library reads (load, sync, three writes and three reloads), five recommendation
+requests (four stages and one Refresh), one sync and three preference writes.
+There are no automatic sync or explanation requests. A focused cache case uses the
+actual logout hook and verifies private query/mutation removal before a new account
+loads, including cancellation of an obsolete `/auth/me` response.
+
+### Evidence and results — 15 November 2026
+
+- **139 mocked browser tests**, **123 isolated PostgreSQL tests**, **663 focused
+  Python tests** and **two built production-preview checks** pass.
+- TypeScript, ESLint, production build, repository Ruff, affected Python formatting
+  and diff checks pass. Automated persistence tests use disposable UUID-named test
+  databases, never the populated development database.
+- Real proxy auth readiness passes without Steam credential entry. Public search
+  and two explicit explanations pass through the real proxy with the installed
+  model. Temporary services are restored afterward.
+- **Actual signed-in end-to-end verification and authenticated latency remain
+  pending the fresh assisted browser pass.** Mocked browser fixtures and the
+  deterministic database test are not a live Steam sign-in or live relevance result.
+
+Controlled comparison for synthetic candidate 101 (not a Steam catalogue relevance claim):
+
+| Preference | Target profile axis | Candidate affinity | Hybrid score | Returned rank |
+|---|---:|---:|---:|---:|
+| Unrated | 0.660017 | 0.920945 | 0.852622 | 1 |
+| Liked | 0.869108 | 1.000000 | 0.935114 | 1 |
+| Disliked | -0.725534 | -0.381134 | 0.111437 | 2 |
+| Cleared | 0.660017 | 0.920945 | 0.852622 | 1 |
+
+Clearing exactly restores baseline vectors, affinity and returned scores/order.
+Inputs and weights remain constant across feedback stages; no NaN/infinite values
+occur. A high-playtime dislike contributes negatively. Existing tests separately
+cover low/zero playtime, only-dislike histories and cancellation safety.
+
+The ignored directory `frontend/live-results/auth/phase2d/` contains the coverage
+map, actual deterministic exports, explicitly mocked browser evidence and a manual
+checklist whose steps start as **not_executed**. Reports exclude account IDs, cookies,
+assertions and API credentials. Production Secure-cookie behaviour is configuration
+coverage; local HTTP testing is not deployed HTTPS verification. CI remains removed.
+
+Tooling fixes: five obsolete ID-based live suites/configurations/package commands
+were retired; comparisons now report games leaving the returned top K; and the
+public live runner now owns `live-results/discovery` instead of clearing the shared
+results root. A configuration regression prevents overlapping output directories.
+Current reports were regenerated after that cleanup defect; historical ignored
+artifacts may have been cleared, but tracked summaries and database data are intact.
+No product, API, scoring, migration or infrastructure change was necessary.
+
+### Verification commands
+
+```bash
+# Existing Docker browser command from Frontend checks, using Playwright 1.65.0:
+# npm test                    -- mocked suite, including the connected journey
+# npm run test:production     -- temporary built preview at frontend:5174
+# npm run test:auth:live      -- real proxy, no Steam credentials
+# npm run test:live           -- public discovery + explicit explanations
+
+docker compose exec -T frontend npm run typecheck
+docker compose exec -T frontend npm run lint
+docker compose exec -T frontend npm run build
+uv run pytest -q tests/test_auth_api.py tests/test_user_authorization.py tests/test_preference_feedback.py
+# TEST_POSTGRES_ADMIN_URL must target a dedicated /gamerec_test_admin database:
+uv run pytest -q --run-integration tests/integration
+```
+
+Set `GAMEREC_VERIFICATION_OUTPUT_DIR` to an ignored output directory to export the
+controlled PostgreSQL comparison; otherwise its report is confined to pytest's
+temporary directory. No real Steam-owned-games call is used by automated tests.
+
+### Fresh live UI pass and safe snapshots
+
+Use the existing development account. Do not export cookies or automate credentials.
+Sign out first if necessary; check Discover works and protected pages require login.
+Then sign in using the Library button. Privately verify `/api/auth/me` matches the
+account, check the HttpOnly cookie, and reload to confirm session persistence.
+
+1. Click **Sync Library once**. Wait for completion and verify counts/timestamp.
+   On an uncertain response, refresh stored data before retrying; respect cooldown.
+   Steam visibility can prevent import despite successful OpenID login.
+2. Pick one originally **Unrated** owned game with an existing current embedding.
+   Existing read-only diagnostics can identify one; recheck its UI state before
+   changing it. Record the public app ID for recovery, never the account ID.
+3. Capture the baseline after sync, then use UI buttons for Like, Dislike and Clear.
+   Reload to verify persistence after each change and open Recommendations through
+   the sidebar. Capture each corresponding stage with the read-only helper below.
+4. Confirm **Unrated** restoration before signing out. If restoration fails, keep
+   the session, retain the public app ID/original absence for recovery and do not
+   mark the check complete. Snapshots can legitimately show unchanged rankings.
+5. Sign out; confirm `/api/auth/me` 401 and both protected pages remain private after
+   reload. Check public discovery still works. A second-tab logout can separately
+   verify revocation detection when returning to the first tab.
+
+On the signed-in app, DevTools Console can capture snapshots without modifying any
+preference, importing Steam data or logging out. Re-import after each page reload:
+
+```javascript
+var verification = await import('/scripts/verify_authenticated_account.ts');
+await verification.saveRecommendationStage('baseline');
+// After UI Like + reload, re-import and use 'liked'.
+// After UI Dislike + reload, re-import and use 'disliked'.
+// After clearing + reload, re-import and use 'cleared'.
+```
+
+Each call downloads `gamerec-phase2d-<stage>.json` containing actual returned game
+scores/ranks and request latency, with no SteamID or cookie. Downloads preserve the
+four stages across reloads without storing private data in browser storage. Attach
+all four sanitized files for comparison; a null comparison rank means not returned
+in that top K, not missing from Qdrant. The older `verifyAuthenticatedAccount()`
+function performs its own API mutations/logout and is not the UI evidence path;
+do not run it in addition to this manual lifecycle.
+
+Before logout, measure authenticated `/auth/me` from the same browser:
+
+```javascript
+console.log(await verification.measureCurrentUser());
+```
+
+It excludes two warm-ups and measures 20 sequential reads with `performance.now()`,
+reporting median/p95/min/max and errors. No latency result is claimed until this
+is run with the actual session. Preserve only safe reports; no raw network traces.
+Only observed outcomes update `manual-live.json` to passed/failed/not_executed.
+Relevance/quality labels remain pending; no recommendation improvement is claimed.
+
+## Global search and title suggestions
+
+The shared header search is available on Home, Library, Recommendations and Discover,
+including signed-out and authentication-error states. Click the field or press
+**Ctrl+K / Cmd+K**; the shortcut refocuses search and leaves other editable controls
+and modal drawers alone. Arrow Down/Up moves through titles, Enter opens a highlighted
+title, and Escape closes suggestions and restores focus. Tab remains ordinary focus
+navigation. No title is initially highlighted.
+
+Selecting a title opens the public `/games/:steamAppId` page, which fetches stored
+PostgreSQL metadata and shows artwork and a Steam link. It generates no explanation.
+Enter without a highlighted title, or **Search Discover for “…”**, submits the full
+query to the existing `/discover?query=…&limit=20` semantic search. Existing submitted
+Discover filters/limit are retained when searching from that page; other pages start
+unfiltered. Refresh, shared URLs and browser Back/Forward use the existing query
+state. Identical destinations do not force duplicate searches. Route changes close
+and reset the header field; submitted searches remain in the URL.
+
+Autocomplete and semantic search are separate:
+
+| Behaviour | Backend | Catalogue scope |
+|---|---|---|
+| Title suggestions while typing | PostgreSQL title lookup | Stored catalogue titles |
+| Explicit full-query search | Existing embedding service, Qdrant and hybrid search | Currently indexed games |
+
+Neither autocomplete nor ordinary semantic retrieval invokes Ollama. Existing result
+explanations still require explicit user action. A suggested title can exist without
+a semantic embedding; title selection still opens its details page.
+
+Public endpoint: `GET /search/games/suggest?q=monster&limit=8` returns only
+`{"suggestions":[{"steam_app_id":582010,"name":"Monster Hunter: World"}]}`.
+`q` defaults to empty and permits at most 500 characters; `limit` is 1–8, default 8.
+Blank/short input or input without three consecutive letters/numbers returns an
+empty list without a catalogue query. Invalid parameters return 422; unavailable
+storage returns safe 503. No authentication or Qdrant/model/Steam dependency is used.
+
+Matching is literal and case-insensitive: exact title, then prefix, then substring.
+Within each tier, stored review count descending (missing as zero), lowercase title
+and app ID provide deterministic ordering. Distinct app IDs with duplicate titles
+remain distinct. SQL wildcard characters are escaped; no fuzzy matching, accent or
+punctuation folding, review eligibility floor or personalised score is added.
+
+Handwritten migration `4a8c9d12e607`, after `7c91f6a2d804`, installs `pg_trgm` if needed
+and adds `ix_games_name_lower_trgm`, a GIN index on `lower(games.name)`. Existing
+tables, rows and indexes are retained. Downgrade removes only this new index and
+leaves the shared extension. The index is registered in model metadata; isolated
+test databases create the extension before metadata. PostgreSQL documents trigram
+index support for `LIKE` substring matching in its [pg_trgm documentation](https://www.postgresql.org/docs/17/pgtrgm.html).
+
+The migration was reviewed, tested in isolated PostgreSQL, and applied locally.
+The catalogue remained at 188,525 rows; the valid new index occupies 16 MB.
+`alembic check` reported no schema drift. For another checkout, inspect the migration
+before applying it:
+
+```bash
+docker compose exec -T api uv run --no-sync alembic upgrade 7c91f6a2d804:4a8c9d12e607 --sql
+docker compose exec -T api uv run --no-sync alembic upgrade 4a8c9d12e607
+docker compose restart api
+```
+
+The UI debounces for 250 ms, forwards cancellation signals, hides obsolete results
+immediately, and caches public query/limit results with the existing TanStack
+defaults. Retries are explicit. Empty/error states preserve the typed query and
+semantic action. The combobox uses listbox/active-descendant semantics; the popup
+closes on outside click and fits the visual viewport, with scrollable titles and a
+visible semantic action. No persistent search history or Redis cache was added.
+
+Local HTTP measurements through Vite on 16 November 2026, two warm-ups then 20
+requests per case using `time.perf_counter()`:
+
+| Query case | Median ms | p95 ms | Measured errors |
+|---|---:|---:|---:|
+| Exact: Cyberpunk 2077 | 6.2 | 7.7 | 0 |
+| Three-character prefix: cyb | 7.6 | 20.2 | 0 |
+| Franchise: monster hunter | 8.2 | 25.3 | 0 |
+| Substring: hunter | 7.4 | 9.3 | 0 |
+| No match | 6.9 | 21.7 | 0 |
+
+All five sampled plans used bitmap index scans, with SQL execution around 0.3–2.4 ms.
+Saved pre-index SQL samples used sequential scans, around 25–123 ms; cache state and
+concurrent development activity differ, so these are observations rather than a
+controlled speedup ratio. Ten additional requests at concurrency two succeeded in
+about 60 ms total. No fixed latency or production load guarantee is claimed.
+
+```bash
+docker compose exec -T api uv run --no-sync python -m gamerec.scripts.benchmark_title_suggestions --base-url http://frontend:5173/api --include-plans
+docker run --rm --init --shm-size=1gb --user 1000:1000 --network gamerec_default -v "$PWD/frontend:/app" -v gamerec_frontend_node_modules:/app/node_modules -w /app mcr.microsoft.com/playwright:v1.65.0-noble npx playwright test --config playwright.global-search-live.config.ts
+```
+
+Verification: **1,043 non-PostgreSQL tests**, **133 isolated PostgreSQL tests**,
+**209 complete mocked browser checks plus two additional touch/viewport cases**,
+and **five production-preview checks** passed. TypeScript, ESLint, build, Ruff,
+affected Python formatting and whitespace checks passed. Two existing TestClient
+deprecation warnings remain. The real public browser check returned eight title
+suggestions including Cyberpunk and 20 semantic results, with no explanation or
+private-action calls. No real Steam login was needed for that public flow.
+
+Screenshots and evidence are ignored under `frontend/live-results/global-search/`;
+query plans/measurements are under `benchmark_results/search/`. Desktop closed,
+populated/empty and mobile states were reviewed. Artwork failures use the existing
+fallback. Touch selection and a simulated keyboard viewport passed; an actual OS
+soft keyboard was not exercised. Titles consisting only of short separated fragments
+may not qualify for autocomplete; Enter still submits them semantically. Semantic
+availability and explanation factuality limitations remain unchanged. CI stays removed.
+
+## Signed-in Home
+
+Open **http://localhost:5173/**. Signed-in users see **Welcome back**, a compact
+Library summary and up to six personalised recommendations. Signed-out visitors
+are redirected to the existing public `/discover` page. The brand and Home
+navigation link point to `/`; Library, Recommendations and Discover retain their
+existing URLs.
+
+Successful sign-in defaults to Home with `AUTH_SUCCESS_PATH=/`. Signing in from an
+explicit Library or Recommendations destination resumes that page instead, using
+the existing ten-minute, one-use safe destination entry. Ordinary signed-in visits
+to `/discover` remain on Discover. Existing `/discover` callback configuration is
+compatible with frontend-initiated sign-in, but configure `/` for the default,
+including direct login entry. Logout still returns to Discover.
+
+The greeting is intentionally generic: `/auth/me` currently supplies only a verified
+SteamID64, with no display name/avatar or profile integration. Home neither displays
+the identifier nor performs an additional Steam profile lookup.
+
+Home reuses the existing account-scoped hooks and API contracts:
+
+- Library: `limit=1&offset=0`, using `total_games`, the last successful sync timestamp
+  and backend capabilities. It does not load the entire owned-games list.
+- Recommendations: the same account-scoped top-20 query as Recommendations.
+  Home shows the first six games in server order and preserves name fallbacks.
+- Sync: the same explicit owner-only mutation, cookie/CSRF handling, cooldown and
+  pending-request deduplication used by Library. Home and Library share pending
+  state across navigation. Successful sync refreshes account Library/recommendation
+  queries and resets affected explanations. Opening Home never synchronises.
+- Explanations: the same shared card grid and on-demand drawer. Artwork/title
+  inspection makes no inference call; **Why this game?** explicitly generates one.
+
+The two data sections load and fail independently. Existing summary data remains
+visible during sync and failed background refresh, with a read-only refresh action.
+Sync timestamps use the shared UTC formatter and describe recorded data, not proof
+that Steam is currently up to date. Empty storage with no recorded sync offers
+onboarding; synced empty storage and an unknown legacy timestamp have distinct
+copy. No empty state establishes that the actual Steam account owns no games.
+
+The recommendation query stays fresh for two minutes and is retained for ten
+minutes after its last observer unmounts. Home and Recommendations share the cached
+result. Cached cards remain visible while a refresh runs or after a refresh
+failure, with status and retry feedback. A full browser reload clears the in-memory
+cache. Session verification still gates protected routes. Confirmed preference
+writes and library sync cancel obsolete reads and invalidate the account's
+recommendations. Logout and account changes clear private data.
+
+Development commands from the repository root:
+
+```bash
+docker compose --profile frontend up -d api qdrant redis frontend
+# Optional, only for explicitly requested explanations:
+docker compose --profile llm start ollama
+docker compose exec -T frontend npm run typecheck
+docker compose exec -T frontend npm run lint
+docker compose exec -T frontend npm run build
+```
+
+After changing an existing `.env` login destination, reload the API environment:
+
+```bash
+docker compose up -d --no-deps --force-recreate api
+```
+
+Local verification results and desktop/mobile screenshots are recorded in
+`frontend/live-results/home/`. Screenshots use synthetic account data and deliberate
+missing-artwork fixtures; production still uses the existing Steam artwork URLs.
+Use the existing matched Playwright container for `npm test` and
+`npm run test:production`. CI remains intentionally removed. Human explanation
+quality limitations from Phase 3 remain unchanged.
+
+Local results on 15 November 2026: **186 mocked browser tests passed**, including
+25 Home checks; **four production-preview checks passed**; TypeScript, ESLint and
+production build passed. **147 focused authentication tests** and the full **1,011
+non-PostgreSQL tests** passed, with two existing TestClient deprecation warnings.
+Ruff, affected Python formatting and diff whitespace checks passed. One initial
+browser assertion mistook the new timestamp module for a sync API call; its request
+filter now checks API paths, and the complete rerun passed.
+
+The real Vite proxy check passed cookie, CSRF, trusted redirect, CORS and privacy-header
+readiness without Steam credential entry. The effective Home login destination was
+verified, and real proxy health/session checks returned 200/401. These checks do not
+prove a signed-in Home render or real sync. On 16 November 2026, the user confirmed
+**“Home, sync and links worked”** for the requested Library-summary/recommendation
+preview, explicit sync with refreshed summary, and both full-page links. This is
+user-reported browser acceptance, separate from the automated checks; no identifiers,
+cookies or assertions were retained. No Steam library write was triggered by automated
+verification. No PostgreSQL migration or persistence test was needed for this slice.
+
+## Personalised recommendation explanations — Phase 3
+
+Signed-in recommendation cards now offer **Why this game?**. Artwork/title inspection
+does not generate an explanation; generation is explicit, with loading, retry,
+matching features and related stored games in the existing drawer. AI comparisons
+are descriptive, not an exact explanation of a game's mathematical rank.
+
+`POST /recommendations/explanations` accepts only:
+
+```json
+{"steam_app_id": 1169040}
+```
+
+The account comes from the verified session. The request requires the existing
+trusted Origin/Referer check; the browser client includes cookies. Responses contain
+`steam_app_id`, nullable `game_name`, `explanation`, `matching_features`, and
+`related_games` entries with `steam_app_id` and nullable `name`. No account identifier,
+profile vectors or ranking scores are returned. Responses and errors use `no-store`
+and `no-referrer`. Errors include 401 for no session, 403 for CSRF rejection, 422 for
+invalid input, 404 for an unavailable current recommendation, 503 for dependency
+unavailability, 504 for generation timeout and 502 for invalid model output.
+
+The endpoint recomputes the unchanged recommender's current top 100 before invoking
+Ollama. A previously displayed game can therefore become unavailable after data
+changes. This adds retrieval latency, but avoids trusting arbitrary client scores
+or introducing result receipts. Normal recommendation requests never call Ollama.
+
+Personal context uses at most five references from the existing ten positive
+retrieval seeds, ordered by positive stored-vector cosine similarity to the target,
+then explicit-like status and existing seed order. Dislikes are excluded regardless
+of playtime; zero-playtime explicit likes remain eligible. Relevant likes outside
+the ten-seed pool may be omitted. Metadata is batch-loaded, and only the configured
+embedding model/revision is used. The context includes actual aggregate similarity,
+popularity, review, affinity and recency components with unchanged weights
+0.30/0.30/0.10/0.25/0.05. Reference similarities are separately calculated comparisons,
+not individual causal contributions. No positive references permits a general
+explanation; missing descriptive target data uses a fallback without inference.
+
+The separate recommendation prompt allows reasonable game knowledge while rejecting
+invented user preferences, reference-to-target feature transfer and figurative text
+as proof of mechanics. Model-returned reference IDs must be unique members of the
+selected positive history; names are populated from stored metadata. These checks
+do **not** fact-check generated prose or verify model knowledge.
+
+Explanations use account/game-scoped, in-memory TanStack queries with no automatic
+generation or retries. Logout/account changes clear them; successful preferences and
+sync cancel and reset that account's explanations without generating replacements.
+Closing/reopening the selected pending drawer reuses its request. Switching targets
+or leaving the page can cancel a request whose server-side inference already began.
+There is no persistent personalised explanation cache or Redis integration.
+
+Run the bounded **read-only administrative service evaluation** with the private
+configured `STEAMID64_TEST` (not a browser session or authentication bypass):
+
+```bash
+docker compose --profile llm start ollama
+docker compose exec -T api uv run --no-sync python -m gamerec.scripts.evaluate_recommendation_explanations
+# Reproduce selected public app IDs, at most five:
+docker compose exec -T api uv run --no-sync python -m gamerec.scripts.evaluate_recommendation_explanations --app-ids 1169040,1768650,578080,4911390,635260
+```
+
+This uses existing library/preferences/embeddings without Steam ingestion or writes.
+It saves ignored `benchmark_results/explanations/personalised_<UTC>.json` and `.md`
+with selected references, actual components, outputs and separate context/generation/
+total timings. Default selection uses five distinct relative score extrema among
+current top-100 results; these are not relevance or absolute-strength labels.
+
+Local verification on 15 November 2026: **1,009 non-PostgreSQL tests**, **81 isolated
+PostgreSQL checks** (80 existing plus the new end-to-end context test), **161 mocked
+browser tests** and **three production-preview checks** passed. New coverage comprises
+69 Python unit/API/evaluator cases, one PostgreSQL case and 22 browser cases.
+TypeScript, ESLint, production build, affected Python Ruff/format checks and diff
+whitespace checks passed. The existing health TestClient stalled inside the sandbox;
+the complete non-PostgreSQL suite passed outside it, with two existing TestClient
+deprecation warnings. Four initial browser harness failures disappeared after a
+clean Vite restart; traces showed duplicate HMR module instances. No unrelated
+source changes were made for those issues. CI remains intentionally removed.
+
+Two real read-only evaluations each produced five outputs without inference errors.
+The second run, after two short prompt clarifications, recorded:
+
+| Relative selection | Game | Context ms | Generation ms | Total ms |
+|---|---|---:|---:|---:|
+| Highest semantic | Necesse | 1,514 | 1,839 | 3,353 |
+| Highest remaining affinity | Path of the Abyss | 1,476 | 1,243 | 2,719 |
+| Highest remaining popularity | PUBG: BATTLEGROUNDS | 1,676 | 1,879 | 3,555 |
+| Highest remaining recency | No Results Found | 1,603 | 1,398 | 3,001 |
+| Lowest remaining weighted personal components | CarX Drift Racing Online | 1,658 | 1,728 | 3,385 |
+
+Generation median/p95 was **1,728/1,879 ms**; median total was **3,353 ms**.
+These are five sequential service samples, not an authenticated HTTP performance
+benchmark. The first run included a 5,440 ms initial generation. Full contexts and
+outputs are in ignored `personalised_20261115T085853819529Z.{json,md}` and
+`personalised_20261115T090036384699Z.{json,md}`. No human ratings were fabricated.
+
+Quality remains limited: the revised No Results Found output still interprets
+figurative digging wording as gameplay; the CarX output still calls an unrated
+reference "enjoyed"; the Path of the Abyss output adds detailed exploration claims
+not established by its sparse supplied metadata. Some statements overstate inferred
+tastes or similarities. The lowest-personal case is only relatively lower within
+these 100 results, not proven weak in absolute terms. A prompt change and one
+generation per target do not establish improved relevance or universal correctness.
+
+The running real endpoint independently returned anonymous **401** with both privacy
+headers. The user subsequently confirmed that an explanation displayed after the
+requested signed-in Recommendations browser check. This records successful display,
+not a human factuality rating or a measured authenticated HTTP benchmark. Related-game
+accuracy, live retry and logout behaviour were not separately confirmed by that reply;
+their automated coverage remains distinct. No cookies, assertions or identifier-bearing
+network traces were requested or retained.
+
 ## Natural-language game search
 
 Start the API, the existing embeddings service, PostgreSQL, and Qdrant with a
@@ -1208,6 +1661,121 @@ most 1,000 Qdrant candidates before metadata eligibility and filters, so
 filtered searches can omit matching games outside that pool. Only games in the
 current indexed Qdrant catalogue can be retrieved. Scores alone do not prove
 that a result is relevant.
+
+### Search Phase A quality benchmark
+
+The search embedding input now expands the standalone term `soulslike` to
+`Souls-like action game`, preserving the surrounding query. Quoted queries and
+case-insensitive exact catalogue titles retain their original text. The API
+continues to echo the submitted query, which also supplies the explanation context.
+
+Run both variants with PostgreSQL, Qdrant and the embeddings service running:
+
+```bash
+docker compose exec -T api uv run --no-sync python -m gamerec.scripts.evaluate_search_quality --variant baseline
+docker compose exec -T api uv run --no-sync python -m gamerec.scripts.evaluate_search_quality --variant expanded
+docker compose exec -T api uv run --no-sync python -m gamerec.scripts.diagnose_search_quality --variant baseline
+docker compose exec -T api uv run --no-sync python -m gamerec.scripts.diagnose_search_quality --variant expanded
+```
+
+The benchmark uses 36 fixed queries and 192 incomplete heuristic judgments in
+`tests/data/search_quality_phase_a.json`. Recall@20 uses grades 2–3. nDCG@10 uses
+graded gains and assigns zero gain to unjudged entries as a benchmark proxy.
+MRR@10 applies only to six exact-title queries. The evaluator records the dataset
+hash, ranking settings, per-query results, raw candidates and repeated backend
+latency. The diagnostic records the eight detailed traces and reconstructs the
+current text and hash for the three shooter examples. Outputs are written under
+`benchmark_results/search/` and both commands use the existing read-only search
+pipeline without generating explanations.
+
+The accepted expansion improved the `soulslike` top 20 and left the other 35
+top-20 sequences intact. Trials of FPS, TPS, RPG and MMORPG expansions brought
+no gain in labelled recall for their cases. All three named shooters were below
+the semantic retrieval cutoff for `fps` and `first person shooter`. Their current
+stored metadata and embedding hashes matched the reconstructed inputs. The
+stored text does not explicitly describe their first-person perspective.
+Phase B can test lexical plus semantic retrieval against broader human judgments.
+
+### Search Phase B coverage and retrieval experiments
+
+The coverage audit compares the configured current-model embedding rows with
+Qdrant point IDs. It classifies missing metadata, eligible rows without a vector,
+persisted vectors missing from Qdrant, and orphan points. The targeted backfill
+accepts 1–20 explicit app IDs, previews by default, and writes only with
+`--apply`. It preserves existing vectors and can finish Qdrant sync on a retry.
+
+```bash
+docker compose exec -T api uv run --no-sync python -m gamerec.scripts.audit_search_coverage
+docker compose exec -T api uv run --no-sync python -m gamerec.scripts.backfill_search_embeddings 892970
+```
+
+To apply a reviewed selection, run the targeted command in the existing
+embeddings image. The source mount supplies the local CLI and the model volume
+supplies the existing pinned model. This example uses one public app ID already
+backfilled in the local Phase B run:
+
+```bash
+docker compose --profile embeddings run --rm --no-deps \
+  -e PYTHONPATH=/app/src -e HF_HUB_OFFLINE=1 \
+  -v "$PWD/src:/app/src:ro" \
+  -v "$PWD/benchmark_results/search:/app/benchmark_results/search" \
+  embeddings python -m gamerec.scripts.backfill_search_embeddings --apply 892970
+```
+
+Capture vector-only measurements before and after any coverage changes. The
+local experiment uses the reviewed partial GIN index in Alembic revision
+`d2a83c649fe1`. Apply that revision for comparable indexed timings. Then run
+the three-method comparison against one stable post-backfill snapshot:
+
+```bash
+docker compose exec -T api alembic upgrade d2a83c649fe1
+docker compose exec -T api uv run --no-sync python -m gamerec.scripts.evaluate_search_quality --variant expanded
+docker compose exec -T api uv run --no-sync python -m gamerec.scripts.evaluate_search_quality_phase_b
+docker compose exec -T api uv run --no-sync python -m gamerec.scripts.benchmark_search_review_filter
+```
+
+The comparison uses the Phase A query set. The review pool CSV contains the
+union of top-10 candidates for the eight diagnostic queries, with empty
+`human_grade` cells and no source/rank hints. Fill the grades you can judge on
+the 0–3 scale. Leave other cells blank. Rerun the same comparison with
+`--human-judgments benchmark_results/search/<reviewed-file>.csv` to report
+human judgments separately from the sparse heuristic benchmark. The output
+reports judgement coverage and records per-source candidate inclusion.
+All benchmark artifacts are written to the ignored `benchmark_results/search/`.
+
+Phase B indexed 20 selected games, increasing review-eligible vector coverage
+from 22,588 to 22,608. The hybrid diagnostic subset improved, but the full
+36-query heuristic metrics fell and indexed hybrid p95 reached 260.3 ms
+against a 70.2 ms vector p95. As a result, hybrid remains benchmark-only.
+The live API uses the Phase A vector path. See
+`benchmark_results/search/search_phase_b_report.md` for the decision,
+top-10 lists, and links to the raw comparison, audit and review files.
+
+### Search Phase C query-aware prototype
+
+Phase C keeps the public API on vector search. The benchmark prototype
+prioritises exact titles after punctuation and spacing normalization, uses
+verified stored genres/modes for standalone genre queries, and keeps mixed
+queries on the semantic path with bounded metadata and description evidence.
+Stored Action, PvP and co-op labels do not establish viewpoint, story or
+specific gameplay mechanics. The three named shooters still miss the generic
+FPS candidate pools.
+
+```bash
+docker compose exec -T api uv run --no-sync python -m gamerec.scripts.audit_search_metadata benchmark_results/search/quality_phase_b_comparison_20261119T185209050062Z.json
+docker compose exec -T api uv run --no-sync python -m gamerec.scripts.evaluate_search_quality_phase_c --human-judgments benchmark_results/search/quality_phase_b_review_pool_20261119T185209050062Z.csv
+```
+
+The comparison extends the frozen Phase A set with 11 separately stored
+heuristic queries. All three methods use the same catalogue and review floor.
+Outputs include route and component timings, per-source FPS traces, and a
+blinded review CSV. Optional human grades remain separate from heuristic
+judgments. The local run had no human grades, so Phase C remains offline despite
+higher heuristic Recall@20 (0.305 to 0.335) and nDCG@10 (0.270 to 0.287).
+Exact-title MRR@10 stayed 1.000. Backend p95 was 72 ms for vector, 286 ms
+for Phase B hybrid, and 83 ms for the prototype. See
+`benchmark_results/search/search_phase_c_report.md` for top-10 examples, the
+catalogue audit and the review-pool and raw benchmark paths.
 
 ### Search evaluation and HTTP latency
 
@@ -1628,6 +2196,50 @@ an account billing restriction. Phase 11 was verified locally; no successful
 GitHub CI run is claimed. Continue running focused pytest and Ruff checks
 locally while hosted CI is disabled.
 
+## Recommendation loading measurements
+
+Each authorised recommendation POST builds the profile from stored account data,
+retrieves profile and seed candidates from Qdrant, and loads PostgreSQL vectors
+and metadata before hybrid scoring. The result limit is applied after ranking.
+Home now receives up to 20 games to share the query with Recommendations and
+displays six.
+
+A local read-only sample called the exact recommendation service for the configured
+benchmark account. Across 10 sequential runs and two excluded warm-ups, total
+median/p95 was **1,025/1,770 ms before** and **1,002/1,107 ms on the repeat run**.
+The backend path is identical in both runs. The p95 difference reflects observed
+run-to-run variation. The repeat run measured 631 ms median PostgreSQL access,
+including 370 ms for catalogue-wide genre statistics and 192 ms for vector loading.
+Profile construction took 6 ms. Candidate generation took 501 ms, including
+125 ms for 11 Qdrant lookups and 128 ms for candidate cosine scoring. Final hybrid
+ranking and sorting took 0.64 ms. Stage timings overlap. No MMR ran in these samples.
+
+| Chromium scenario | Before, first card | After, first card | Recommendation POSTs, before → after |
+|---|---:|---:|---:|
+| First direct visit | 1,549 ms | 1,675 ms | 1 → 1 |
+| Immediate revisit | 112 ms | 130 ms | 0 → 0 |
+| Revisit after 31 seconds | 1,318 ms | 112 ms | 1 → 0 |
+| Full browser reload | 1,481 ms | 1,617 ms | 1 → 1 |
+| Home → Recommendations after preview loads | 1,384 ms | 118 ms | 1 → 0 |
+
+Browser medians use three local runs with synthetic sessions, a fixed 25 ms
+session response and a 1,025 ms recommendation response. At 121 seconds after
+the cached result, the revised UI showed cards after 115 ms and received fresh
+results after 1,401 ms, with one POST. Protected page entry still waits for one
+session check. Cold visit and reload timings include browser overhead and show
+the cost of the same uncached path.
+
+Further server-side result caching is deferred. The browser cache covers the
+measured repeat requests. If uncached latency needs work, first investigate the
+catalogue-wide genre query and candidate vector loading. Cross-tab or reload
+caching would require evidence of repeat demand and careful invalidation after
+committed preference and library writes.
+
+Verification passed 219 focused backend tests, 86 mocked browser tests and six
+production-preview tests. Ruff, TypeScript, ESLint and the production build
+passed. The browser checks covered cache reuse, refresh failures, preference
+updates, sync during an initial fetch and private cache isolation.
+
 ## Recommendation evaluation
 
 With the API, PostgreSQL and Qdrant services running, evaluate the configured
@@ -1661,3 +2273,379 @@ A ranks by semantic similarity; B uses the historical 0.70/0.15/0.15
 semantic/popularity/review preset; C uses the live `rank_candidates` defaults.
 Differences between A and C combine retrieval and scoring changes. Pairwise
 embedding cosine is a content-diversity diagnostic, not a relevance measure.
+
+### Offline recommendation quality evaluation — Phase 6
+
+The offline hold-out evaluator compares popularity, content similarity, the
+current hybrid strategy and hybrid with preferences cleared to unrated. It
+uses the existing PostgreSQL catalogue and Qdrant collection without changing
+stored data. From the repository root, with local database and Qdrant services
+configured, run:
+
+```bash
+uv run python -m gamerec.scripts.evaluate_recommendation_quality
+```
+
+If the database and Qdrant host names are defined on the Compose network, run
+from the API container:
+
+```bash
+docker compose exec -T api uv run --no-sync python -m gamerec.scripts.evaluate_recommendation_quality
+```
+
+Defaults use seed 42, at least five eligible positives and a 20% random hold-out.
+Eligible positives are owned games recorded with at least 300 lifetime minutes,
+at least 500 reviews, a usable current-model vector and a point in the current
+collection. The split leaves at least three eligible positives in training.
+The evaluator removes all held-out evidence from profiles, seeds, affinity and
+training-owned exclusion. The catalogue and cumulative playtime reflect the
+current snapshot. Steam library rows lack the individual event dates a temporal
+evaluation would require.
+
+Popularity ranks available indexed games by the existing review-volume signal.
+Content retrieves profile-similar games from positive training history and uses
+cosine similarity for ranking. The two hybrid runs use the normal profile and
+seed retrieval and the same production hybrid weights. The ablation clears
+explicit preference values while keeping training playtime and ownership. These
+are end-to-end comparisons with a common eligibility policy. Retrieved pools
+can differ. Target retrieval coverage measures the fraction of held-out positives
+present in the eligible candidate pool before final ranking.
+
+The report macro-averages binary metrics over paired accounts. Recall@5/10/20
+divides the hits by the number of held-out positives. Precision@10 divides the
+top-ten hits by ten, even for shorter results. nDCG@10/20 discounts hit rank by
+`log2(rank + 1)` and normalises by an ideal list of held-out positives.
+Hit Rate@10 checks whether the top ten contain any positive. Repeated recommendations
+count once, in first-occurrence rank order. Accounts without suitable targets or
+training profiles are reported as skipped. Results for a small data set describe the
+observed cases only. Playtime is a proxy for engagement and does not establish
+satisfaction.
+
+Each run prints and saves two paths under the ignored
+`benchmark_results/recommendations/quality_<UTC timestamp>/`:
+
+- `report.md` is the readable audit, protocol, strategy and latency comparison,
+  qualitative examples, and limitations.
+- `results.json` is the corresponding machine-readable configuration, counts,
+  aggregate metrics, coverage, timing summaries and anonymised examples.
+
+The files omit Steam user IDs, identity hashes, raw libraries and held-out app
+lists. The timing table separates the first observed execution and repeated
+executions. Environment and sample counts appear in the same report. Use
+`--help` for the seed, minimum-positive, hold-out fraction and user-cap options.
+
+
+### Multi-user recommendation evaluation — Phase 6A
+
+Steam-200k extends the paired Phase 6 comparison to historical public
+interactions. All three strategies use the same held-out games per user. The
+evaluator reads PostgreSQL and Qdrant and holds historical accounts in memory.
+It uses production retrieval and hybrid scoring with the existing 500-review
+floor. Steam-200k contains no explicit likes or dislikes.
+
+The [Kaggle data card](https://www.kaggle.com/datasets/tamber/steam-video-games)
+describes play values as hours and purchase values as ownership markers. The CLI
+lists [DbCL 1.0](https://opendatacommons.org/licenses/dbcl/1-0/) for the data
+contents, and the data card identifies the
+[ODbL](https://opendatacommons.org/licenses/odbl/1-0/) for the database. The
+DbCL incorporates ODbL conditions. The downloaded data and evaluation artifacts
+are kept local and ignored by Git.
+
+```bash
+uvx --with six kaggle datasets download -d tamber/steam-video-games \
+  -p data/evaluation/steam200k --unzip
+
+# Audit first and save a reusable title mapping.
+docker compose exec -T api uv run --no-sync python -m gamerec.scripts.evaluate_steam200k \
+  --audit-only --output-dir /tmp/gamerec-steam200k
+
+# Pilot. Increase --max-users only after inspecting the pilot.
+docker compose exec -T api uv run --no-sync python -m gamerec.scripts.evaluate_steam200k \
+  --max-users 100 --seed 42 --as-of 2026-11-20 --output-dir /tmp/gamerec-steam200k
+
+mkdir -p benchmark_results/steam200k
+docker compose exec -T api tar -C /tmp/gamerec-steam200k -cf - . \
+  | tar -C benchmark_results/steam200k -xf - --no-same-owner
+```
+
+If CLI access is unavailable, sign in on the Kaggle data card, choose
+**Download**, extract `steam-200k.csv` to `data/evaluation/steam200k/`, or
+pass the repository-relative path with `--csv`. For a local Python run with
+PostgreSQL and Qdrant reachable from the host, use
+`uv run python -m gamerec.scripts.evaluate_steam200k`. The default artifact
+directory is `benchmark_results/steam200k/`.
+
+Use `--mapping PATH/title_mapping.json` to reuse a frozen mapping for the
+same CSV and catalogue snapshot. The evaluator verifies the CSV checksum and
+rechecks current review and vector eligibility. Regenerate the mapping after
+catalogue title changes. Configure `--min-positives`, `--holdout-fraction`
+and `--max-users` to reproduce the split. The defaults require five mapped,
+eligible games with at least five hours of play, with about 20% held out and at
+least three left in training. Held-out games contribute no playtime, ownership,
+profile, seed or affinity evidence. The current catalogue and cumulative
+historical Steam playtime support a random holdout rather than a temporal
+evaluation.
+
+Each run saves three files.
+
+- `report.md` presents the dataset, title and eligibility audit, comparison,
+  service latency, library-size groups and anonymised examples.
+- `results.json` preserves the configuration, audit, macro metrics, coverage,
+  latency summaries and paired differences for comparisons.
+- `title_mapping.json` records exact, conservatively normalised, ambiguous
+  and unmatched titles against the catalogue. It contains game app IDs only.
+
+The 100-user pilot was followed by all 429 eligible users, with 674 held-out
+targets in the full run. Popularity led on macro nDCG@10 (0.104), followed by
+hybrid (0.059) and content-only (0.005). Hybrid retrieved 30.8% of targets
+compared with 26.1% for content-only. Eligibility covered 3.5% of the source
+users and excluded the sparsest libraries. See
+`benchmark_results/steam200k/phase6a_report.md` for the coverage audit, paired
+intervals, latency, library-size comparisons, examples and artifact links.
+Reproduce the full run by replacing `--max-users 100` with `--max-users 429`
+in the pilot command and supplying the saved mapping on the same catalogue.
+
+### Recommendation retrieval evaluation — Phase 6B
+
+The read-only Phase 6B benchmark extends Steam-200k with separate development
+and final-test users and new seeded interaction holdouts. The two stages share
+the frozen CSV, mapping, catalogue settings and candidate configurations.
+Phase 6A already reported aggregate results for these users, so the final
+cohort tests Phase 6B choices within the same historical dataset.
+
+The original hybrid uses 5,000 profile hits and up to ten seed searches of 100
+hits each. Individual trials widen the profile to 7,500, deepen each seed to
+200 or supplement with up to 50 eligible, unowned games ordered by review
+volume. The development study also measures deeper seeds plus supplementation.
+Every trial uses the existing hybrid scorer. Candidate Recall@100/250/500
+uses the same number of eligible candidates, ordered by profile similarity for
+vector branches and review volume for popularity. The funnel tracks retrieval,
+eligibility and ranking separately.
+
+```bash
+mapping=benchmark_results/steam200k/steam200k_20261120T022428320508Z/title_mapping.json
+
+docker compose exec -T api uv run --no-sync python -m gamerec.scripts.evaluate_recommendation_retrieval \
+  development --mapping "$mapping" --as-of 2026-11-20 --output-dir /tmp/gamerec-phase6b
+
+# Use the development directory printed by the first command.
+development="/tmp/gamerec-phase6b/retrieval_development_<timestamp>/results.json"
+docker compose exec -T api uv run --no-sync python -m gamerec.scripts.evaluate_recommendation_retrieval \
+  test --mapping "$mapping" --development-results "$development" \
+  --as-of 2026-11-20 --output-dir /tmp/gamerec-phase6b
+
+mkdir -p benchmark_results/steam200k
+docker compose exec -T api tar -C /tmp/gamerec-phase6b -cf - . \
+  | tar -C benchmark_results/steam200k -xf - --no-same-owner
+```
+
+Defaults evaluate 64 development users and 96 disjoint test users, with the
+remaining eligible users reserved. `--help` lists the three independently
+configurable retrieval limits and the cohort and holdout seeds. Preserve the
+development settings for the test command. The test checks the saved protocol
+and evaluates the individual options plus the combined variant if selected in
+development. Each stage writes `protocol.json`, `results.json` and
+`report.md` to the reported directory.
+
+The promotion rules require at least +0.005 nDCG@10, +1 percentage point of
+target coverage, stable Recall@20, and at most 15% increases in median and
+p95 latency. Top-ten overlap with popularity and overlap across users are
+also capped. The final decision requires positive lower bounds for the
+paired bootstrap intervals on coverage and nDCG@10. Only the development
+selection can qualify for production.
+
+On the 96-user final test with 147 targets, the 50-game supplement raised
+coverage from 41.0% to 60.9% while nDCG@10 fell from 0.0562 to 0.0481.
+The wider profile cost 36% more median latency, and deeper seeds yielded
+little additional coverage. The original production retrieval was retained.
+See `benchmark_results/steam200k/phase6b_report.md` for the full comparison,
+retrieval funnel, paired uncertainty, library cohorts and artifact links.
+
+## Unified Game Details — Phase 4
+
+`/games/:steamAppId` is the canonical public game page. Artwork/title links from
+Discover, Recommendations, Home, Library and global title suggestions all open it.
+Direct links, refresh and browser Back/Forward work. Leading-zero IDs redirect to
+one canonical URL; invalid IDs show a local **Game not found** state without a
+request. The details back link returns to the source page (Home, Discover,
+Recommendations, Library or the previous game), preserving its URL filters/page
+and restoring its prior scroll position as results finish loading. The source is
+kept in that browser history entry, including across a details refresh; it is not
+added to the game URL. A directly opened game without source context uses
+**Back to Discover**. Modified clicks/new tabs remain ordinary links. Scroll
+restoration stops when the user interacts, so it does not fight manual scrolling.
+Existing **Why this game?** buttons still explicitly open their explanation drawers;
+opening details never invokes Ollama. Preference and external Steam actions remain
+independent of navigation.
+
+### API contracts and stored metadata
+
+`GET /games/{steam_app_id}` is public, uses one PostgreSQL SELECT, and returns:
+
+```json
+{
+  "steam_app_id": 1091500,
+  "name": "Cyberpunk 2077",
+  "short_description": "Stored plain-text description, or null",
+  "genres": ["RPG"],
+  "categories": ["Single-player"],
+  "release_date": "2020-12-10",
+  "developers": ["CD PROJEKT RED"],
+  "publishers": ["CD PROJEKT RED"],
+  "review_score_desc": "Stored review label, or null",
+  "total_reviews": null
+}
+```
+
+This illustrates the shape; it is not a saved live metadata response. Optional
+arrays become empty lists; blank, duplicate and unresolved `#...` labels are omitted.
+The service converts description HTML into inert text, including entity decoding,
+and drops script/style content. React renders text without inserting HTML. Positive
+app IDs up to PostgreSQL's signed 32-bit maximum are accepted; invalid IDs return
+422, missing games 404, unavailable storage 503. No Steam, Qdrant or model calls occur.
+
+The page shows landscape artwork, title, available genres/date/review information,
+a short description, populated developer/publisher/category fields and a safe
+**View on Steam** link. Empty fields do not create empty information headings.
+Long descriptions and reliable current pricing are unavailable in the stored
+model; `is_free` is not used to infer a price. Artwork is best effort through the
+existing app-ID-based Steam CDN utility, with its neutral fallback. Stored review
+counts and labels are snapshots, not live Steam totals. No schema change, migration,
+automatic enrichment or new dependency was needed.
+
+`GET /users/{steamid64}/library/{steam_app_id}` separately returns:
+
+```json
+{
+  "steam_app_id": 1091500,
+  "owned": true,
+  "playtime_forever_minutes": 120,
+  "playtime_2weeks_minutes": null,
+  "preference": "liked",
+  "preference_writes_allowed": true
+}
+```
+
+This endpoint requires the authenticated owner. It uses a single user-scoped outer
+join, never loads the full Library, and returns no-store/no-referrer responses.
+Unowned stored games return `owned: false`, null playtime/preference and no editing
+capability. Unknown games return 404; session/ownership/validation/storage errors
+retain 401/403/422/503 semantics. Legacy unowned preferences remain accessible and
+clearable through existing preference APIs, but are not reported as owned here.
+
+Identity comes exclusively from `/auth/me`. Owned context reuses existing playtime
+formatting and Like/Dislike/legacy-neutral controls with existing CSRF protection.
+Public facts remain usable if authentication or the private lookup fails. Signing
+in does not ingest games. Private context uses `['library-game', steamId, appId]`;
+logout/account changes remove it and fence late reads/writes, including A→B→A.
+Confirmed preference writes cancel obsolete reads, patch matching context and
+invalidate it; successful sync invalidates all contexts for that account. Public
+`['game-details', appId]` queries retain the shared 30-second stale time, no automatic
+retries and forwarded cancellation. They survive logout. No Redis cache was added.
+
+### Local verification
+
+Use the existing running API/database/frontend containers. No Ollama, Qdrant or
+embedding service is needed for the details page itself.
+
+```bash
+docker compose exec -T frontend npm run typecheck
+docker compose exec -T frontend npm run lint
+docker compose exec -T frontend npm run build
+
+docker run --rm --init --shm-size=1gb --user 1000:1000 \
+  --network gamerec_default -v "$PWD/frontend:/app" \
+  -v gamerec_frontend_node_modules:/app/node_modules -w /app \
+  mcr.microsoft.com/playwright:v1.65.0-noble npm test
+
+docker run --rm --init --shm-size=1gb --user 1000:1000 \
+  --network gamerec_default -v "$PWD/frontend:/app" \
+  -v gamerec_frontend_node_modules:/app/node_modules -w /app \
+  mcr.microsoft.com/playwright:v1.65.0-noble \
+  npx playwright test --config playwright.game-details-live.config.ts
+```
+
+The separate live suite opens public Cyberpunk metadata through Vite, selects its
+real autocomplete result, refreshes and checks desktop/mobile layouts. Its isolated
+browser performs no Steam login or private writes, and disables traces/video/automatic
+screenshots. Explicit public screenshots and a safe JSON result are retained under
+`frontend/live-results/game-details/live/`; mocked layout/fallback screenshots are
+under `frontend/live-results/game-details/`. Reports are local ignored artifacts.
+
+Verification results and file inventory are recorded in
+`frontend/live-results/game-details/report.md`. Private write/read integration is
+verified with isolated PostgreSQL sessions and synthetic browser fixtures, separate
+from the live public evidence. CI remains intentionally removed. The feature uses
+only the stored catalogue: missing or sparse metadata is displayed honestly, and
+this page does not expand semantic retrieval coverage or verify AI explanation quality.
+
+The final Phase 4 local run passed **1,076 backend tests**, **136 isolated PostgreSQL
+tests**, **243 mocked browser tests**, **six production-preview checks**, and the
+separate real public browser check. TypeScript, ESLint, build, Ruff and affected-file
+formatting passed. Two existing TestClient deprecation warnings remain. The retained
+20-request localhost/Vite sample measured **7.55 ms median / 9.53 ms p95**, zero errors,
+with an 835-byte public response; this is a local sample, not a production guarantee.
+
+## Saved Games — Phase 5
+
+Sign in with Steam to save any game in the GameRec catalogue. **Save** and
+**Unsave** are available on Game Details and on cards in Discover, Recommendations
+and Home. A signed-out Save action offers sign-in and waits for the user to choose
+Save again. Signing in from a game page returns to that game. The **Saved Games**
+navigation entry opens a private list of bookmarks, newest first, with 50 games
+per page and pagination in the URL. Artwork and title open Game Details. Its back
+link restores the saved page and scroll position.
+
+Bookmarks are independent of Steam ownership, library sync, likes and dislikes,
+and personalised ranking. They are stored in GameRec and do not sync with the
+Steam wishlist. Artwork, genre and release date depend on available catalogue data.
+
+### Database and API
+
+The handwritten Alembic revision `c61f49b72ae3` creates `saved_games`. Its
+composite primary key prevents duplicate saves, and `created_at` plus Steam app ID
+provides deterministic ordering. For a local database whose current revision is
+`4a8c9d12e607`, run the reviewed upgrade:
+
+```bash
+docker compose exec -T api alembic current
+docker compose exec -T api alembic upgrade c61f49b72ae3
+docker compose exec -T api alembic check
+docker compose restart api
+```
+
+Downgrading this revision removes the saved bookmarks table and its contents.
+
+All routes are under `/users/me/saved-games` and derive the account from the
+server-side session. Responses use `Cache-Control: no-store` and
+`Referrer-Policy: no-referrer`. Writes require the existing trusted-origin check.
+
+| Request | Result |
+|---|---|
+| `GET /users/me/saved-games?limit=50&offset=0` | `total`, `limit`, `offset`, and `games`. Each game includes `steam_app_id`, `name`, `genres`, `release_date`, and `created_at`. Limit accepts 1–100. |
+| `GET /users/me/saved-games/status?app_ids=20&app_ids=30` | `saved_app_ids` for the current account. Supply 1–100 IDs. Unowned games can be saved. Unknown and unsaved IDs are absent. |
+| `PUT /users/me/saved-games/{steam_app_id}` | 204 for a known game, including repeat saves. The first save determines its timestamp. |
+| `DELETE /users/me/saved-games/{steam_app_id}` | 204 for a known game, including when it is already unsaved. |
+
+Writes to unknown games return 404. Missing sessions return 401, rejected request
+origins return 403, invalid input returns 422, and unavailable storage returns 503.
+Shown cards share one status lookup per result set. Account-scoped caches update
+after confirmed writes and clear on logout or account change.
+
+### Verification
+
+Run the existing frontend container checks and Playwright command under
+**Local verification** above. To focus the browser run, use
+`npx playwright test tests/saved-games.spec.ts` in the matched Playwright container.
+The focused Python suites are `tests/test_saved_games_api.py` and
+`tests/integration/test_saved_games.py`. PostgreSQL tests require the existing
+`--run-integration` option and a disposable `TEST_POSTGRES_ADMIN_URL` as described
+above. Desktop and mobile screenshots are under
+`frontend/live-results/saved-games/` and use synthetic accounts.
+
+Phase 5 verification passed 1,096 backend tests, 140 isolated PostgreSQL tests,
+and 255 mocked Playwright tests, including seven Saved Games cases. Ruff,
+affected-file formatting, TypeScript, ESLint and the production build passed.
+Signed-in writes were verified with isolated PostgreSQL and synthetic browser
+sessions. The running local proxy returned 401 with private-response headers for
+all four anonymous Saved Games requests.

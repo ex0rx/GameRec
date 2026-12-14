@@ -1,3 +1,4 @@
+import { mockGameDetails } from './game-details-fixtures'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { mockCurrentUser } from './auth-fixtures'
@@ -52,6 +53,7 @@ async function mockSearch(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await mockGameDetails(page, Object.fromEntries(games.map((entry) => [entry.steam_app_id, entry.name ?? `Steam app ${entry.steam_app_id}`])))
   await mockCurrentUser(page, null)
   await mockSearch(page)
 })
@@ -191,11 +193,12 @@ test('card inspection is free of inference; explicit explanation uses submitted 
     return route.fulfill({ json: explanation })
   })
   await page.goto('/discover?query=cooperative+survival')
-  await page.getByRole('button', { name: 'Inspect Project Zomboid' }).click()
-  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('link', { name: 'View details for Project Zomboid' }).click()
+  await expect(page).toHaveURL('/games/108600')
+  await expect(page.getByRole('heading', { name: 'Project Zomboid', exact: true })).toBeVisible()
   expect(bodies).toEqual([])
-  await page.getByRole('button', { name: 'Close game details' }).click()
-  await expect(page.getByRole('button', { name: 'Inspect Project Zomboid' })).toBeFocused()
+  await page.goBack()
+  await expect(page.getByRole('article')).toHaveCount(3)
   await page.getByLabel('What would you like to play?').fill('unsent edited query')
   await page.getByRole('article').first().getByRole('button', { name: 'Why this game?' }).click()
   await expect(page.getByText(explanation.explanation)).toBeVisible()
@@ -210,7 +213,7 @@ test('card inspection is free of inference; explicit explanation uses submitted 
   ).toBeFocused()
 })
 
-test('inspection drawer explanation button only submits once while pending', async ({ page }) => {
+test('explicit explanation action only submits once while pending', async ({ page }) => {
   let calls = 0
   let release!: () => void
   const pending = new Promise<void>((resolve) => {
@@ -222,8 +225,7 @@ test('inspection drawer explanation button only submits once while pending', asy
     await route.fulfill({ json: explanation })
   })
   await page.goto('/discover?query=survival')
-  await page.getByRole('button', { name: 'Inspect Project Zomboid' }).click()
-  await page.getByRole('button', { name: 'Explain this match' }).click()
+  await page.getByRole('article').first().getByRole('button', { name: 'Why this game?' }).click()
   await expect(
     page.getByRole('status', { name: '' }).filter({ hasText: 'Putting the match' }),
   ).toBeVisible()
@@ -267,13 +269,13 @@ test('closing a pending explanation cannot leak its output into another game', a
   await page.getByRole('article').first().getByRole('button', { name: 'Why this game?' }).click()
   await expect(page.getByText('Putting the match into words…')).toBeVisible()
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Inspect Valheim' }).click()
+  await page.getByRole('link', { name: 'View details for Valheim' }).click()
   release()
   await expect(
-    page.getByRole('dialog').getByRole('heading', { name: 'Valheim', exact: true }),
+    page.getByRole('heading', { name: 'Valheim', exact: true }),
   ).toBeVisible()
   await expect(page.getByText(explanation.explanation)).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Explain this match' })).toBeVisible()
+  await expect(page).toHaveURL('/games/892970')
 })
 
 test('obsolete search responses cannot replace the latest query', async ({ page }) => {
@@ -317,7 +319,7 @@ for (const viewport of [
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true)
-    await page.getByRole('button', { name: 'Inspect Project Zomboid' }).click()
+    await page.getByRole('article').first().getByRole('button', { name: 'Why this game?' }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
     await expect(page.getByRole('button', { name: 'Close game details' })).toBeFocused()
@@ -328,7 +330,7 @@ for (const viewport of [
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true)
     await page.keyboard.press('Escape')
-    await expect(page.getByRole('button', { name: 'Inspect Project Zomboid' })).toBeFocused()
+    await expect(page.getByRole('article').first().getByRole('button', { name: 'Why this game?' })).toBeFocused()
   })
 }
 
@@ -343,7 +345,7 @@ test('long titles wrap without horizontal overflow', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   )
-  await page.getByRole('button', { name: `Inspect ${name}` }).click()
+  await page.getByRole('link', { name: `View details for ${name}` }).click()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   )

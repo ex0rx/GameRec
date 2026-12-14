@@ -21,5 +21,7 @@ export function useRecommendations(
     queryFn: ({ signal }) => privateRequest(client, queryKey[1], readSessionGeneration(client),
       () => getRecommendations(queryKey[1], queryKey[2], signal)),
     enabled: queryKey[1].length > 0,
+    staleTime: 2 * 60_000,
+    gcTime: 10 * 60_000,
   })
 }

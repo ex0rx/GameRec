@@ -14,12 +14,8 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "playwright test",
     "test:live": "playwright test --config playwright.live.config.ts",
-    "test:recommendations:live": "playwright test --config playwright.recommendations-live.config.ts",
-    "test:recommendations-page:live": "playwright test --config playwright.recommendations-page-live.config.ts",
-    "test:library:live": "playwright test --config playwright.library-live.config.ts",
-    "test:library-sync:live": "playwright test --config playwright.library-sync-live.config.ts",
+    "test:hosted": "playwright test --config playwright.hosted.config.ts",
     "test:production": "playwright test --config playwright.production.config.ts",
-    "test:preferences:live": "playwright test --config playwright.preferences-live.config.ts",
     "test:auth:live": "playwright test --config playwright.auth-live.config.ts"
   },
   "dependencies": {

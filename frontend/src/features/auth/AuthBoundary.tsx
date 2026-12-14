@@ -17,7 +17,7 @@ import { useCurrentUser } from './useCurrentUser'
 import { SignInLink } from './SignInLink'
 import { consumeLoginDestination } from './authNavigation'
 
-export function RequireAuth() {
+export function RequireAuth({ signedOutRedirect }: { signedOutRedirect?: string }) {
   const currentUser = useCurrentUser()
   const signingOut = useIsMutating({ mutationKey: ['auth-logout'] }) > 0
   if (signingOut || currentUser.isPending || currentUser.isFetching) {
@@ -35,14 +35,16 @@ export function RequireAuth() {
           message="Your session could not be checked. Public discovery is still available."
           onRetry={() => { void currentUser.refetch() }}
         />
+        <Link className="button secondary" to="/discover">Explore Discover</Link>
       </section>
     )
   }
   if (!currentUser.data) {
+    if (signedOutRedirect) return <Navigate to={signedOutRedirect} replace />
     return (
       <section className="feedback-state auth-state" aria-labelledby="sign-in-required-heading">
         <h1 id="sign-in-required-heading">Sign in to continue</h1>
-        <p>Sign in with Steam to access your Library and Recommendations.</p>
+        <p>Sign in with Steam to access your account.</p>
         <SignInLink />
       </section>
     )

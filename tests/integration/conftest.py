@@ -47,6 +47,7 @@ async def pg_sessions():
             await connection.execute(text(f'CREATE DATABASE "{name}"'))
             created = True
         async with engine.begin() as connection:
+            await connection.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
             await connection.run_sync(Base.metadata.create_all)
         yield async_sessionmaker(engine, expire_on_commit=False)
     finally:

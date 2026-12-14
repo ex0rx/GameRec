@@ -1,6 +1,13 @@
+import { mockGameDetails } from './game-details-fixtures'
 import { expect, test } from '@playwright/test'
 import { USER_A, game } from './recommendation-fixtures'
 import { mockCurrentUser } from './auth-fixtures'
+
+function deferred() {
+  let resolve!: () => void
+  const promise = new Promise<void>((release) => { resolve = release })
+  return { promise, resolve }
+}
 
 const games = [
   {
@@ -11,6 +18,7 @@ const games = [
   { ...game, steam_app_id: 40, name: '   ' },
 ]
 test.beforeEach(async ({ page }) => {
+  await mockGameDetails(page, Object.fromEntries(games.map((entry) => [entry.steam_app_id, entry.name ?? `Steam app ${entry.steam_app_id}`])))
   await mockCurrentUser(page, USER_A)
   await page.route('**/api/recommendations', (route) =>
     route.fulfill({ json: { total: games.length, limit: 20, games } }),
@@ -40,7 +48,7 @@ test('manual identity controls are absent in the signed-in recommendation journe
   await expect(page.getByRole('button', { name: 'Load recommendations' })).toHaveCount(0)
 })
 
-test('valid string ID renders server order and sparse metadata, without persistence or explanations', async ({
+test('valid string ID renders server order and sparse metadata without automatic explanations', async ({
   page,
 }) => {
   const apiPaths: string[] = []
@@ -62,54 +70,96 @@ test('valid string ID renders server order and sparse metadata, without persiste
   await expect(page.getByLabel('Development Steam ID')).toHaveCount(0)
   expect(new URL(page.url()).search).toBe('')
   expect(await page.evaluate(() => ({ ...localStorage, ...sessionStorage }))).toEqual({})
-  await expect(page.getByRole('button', { name: 'Why this game?' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Why this game?' })).toHaveCount(3)
   await expect(page.getByRole('img', { name: 'Steam app 30: artwork unavailable' })).toBeVisible()
-  const details = page.getByRole('button', { name: 'View details', exact: true }).first()
+  const details = page.getByRole('link', { name: /^View details for/ }).first()
   await details.focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page).toHaveURL('/games/20')
+  await expect(page.getByRole('heading', { name: games[0].name!, exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'View on Steam', exact: true })).toHaveAttribute(
-    'href',
-    'https://store.steampowered.com/app/20/',
+    'href', 'https://store.steampowered.com/app/20/',
   )
-  await expect(page.getByRole('button', { name: 'Close game details' })).toBeFocused()
-  await page.keyboard.press('Tab')
-  await expect(page.getByRole('link', { name: 'View on Steam', exact: true })).toBeFocused()
-  await page.keyboard.press('Tab')
-  await expect(page.getByRole('button', { name: 'Close game details' })).toBeFocused()
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(details).toBeFocused()
-  expect(apiPaths).toEqual(['/api/recommendations'])
+  await page.goBack()
+  await expect(page.getByRole('article')).toHaveCount(3)
+  expect(apiPaths).toContain('/api/games/20')
+  expect(apiPaths.some((path) => path.includes('/explanations'))).toBe(false)
   await expect(page.getByText(/0\.7|70%|Review quality|Similarity score/)).toHaveCount(0)
 })
 
-test('loading disables refresh and explicit refresh failures hide stale results', async ({
-  page,
-}) => {
-  let release!: () => void
-  const pending = new Promise<void>((resolve) => {
-    release = resolve
-  })
+test('refresh keeps cached recommendations visible and failures allow retry', async ({ page }) => {
+  const first = deferred()
+  const second = deferred()
   let calls = 0
-  let failRefresh = false
   await page.route('**/api/recommendations', async (route) => {
     calls++
-    await pending
-    if (failRefresh) await route.fulfill({ status: 503, json: { detail: 'Unavailable' } })
-    else await route.fulfill({ json: { total: 1, limit: 20, games: [game] } })
+    if (calls === 1) await first.promise
+    if (calls === 2) {
+      await second.promise
+      return route.fulfill({ status: 503, json: { detail: 'Unavailable' } })
+    }
+    return route.fulfill({ json: { total: 1, limit: 20, games: [
+      calls > 2 ? { ...game, name: 'Updated suggestion' } : game,
+    ] } })
   })
   await page.goto('/recommendations')
   await expect(page.getByLabel('Loading recommendations')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Refresh' })).toBeDisabled()
-  release()
+  const refresh = page.getByRole('button', { name: 'Refresh', exact: true })
+  await expect(refresh).toBeDisabled()
+  first.resolve()
   await expect(page.getByRole('article')).toHaveCount(1)
   expect(calls).toBe(1)
-  failRefresh = true
-  await page.getByRole('button', { name: 'Refresh' }).click()
-  await expect(page.getByRole('alert')).toContainText('temporarily unavailable')
-  await expect(page.getByText('1 game returned')).toHaveCount(0)
+
+  await refresh.click()
+  await expect(page.getByText('Refreshing recommendations…')).toBeVisible()
+  await expect(refresh).toBeDisabled()
+  await expect(page.getByRole('article')).toHaveCount(1)
+  await expect(page.getByLabel('Loading recommendations')).toHaveCount(0)
+  second.resolve()
+  await expect(page.getByRole('alert')).toContainText('Showing the last results')
+  await expect(page.getByRole('article')).toHaveCount(1)
   expect(calls).toBe(2)
+
+  await refresh.click()
+  await expect(page.getByRole('heading', { name: 'Updated suggestion' })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  expect(calls).toBe(3)
+})
+
+test('in-memory recommendations survive fresh revisits and stay visible on stale revisits', async ({ page }) => {
+  const fresh = deferred()
+  let calls = 0
+  await page.clock.install()
+  await page.route('**/api/recommendations', async (route) => {
+    calls++
+    if (calls === 2) await fresh.promise
+    return route.fulfill({ json: { total: 1, limit: 20, games: [
+      { ...game, name: `Suggestion ${calls}` },
+    ] } })
+  })
+  const discover = page.getByRole('link', { name: 'Discover', exact: true })
+  const recommendations = page.getByRole('link', { name: 'Recommendations', exact: true })
+
+  await page.goto('/recommendations')
+  await expect(page.getByRole('heading', { name: 'Suggestion 1' })).toBeVisible()
+  await discover.click()
+  await page.clock.fastForward(31_000)
+  await recommendations.click()
+  await expect(page.getByRole('heading', { name: 'Suggestion 1' })).toBeVisible()
+  expect(calls).toBe(1)
+
+  await discover.click()
+  await page.clock.fastForward(90_000)
+  await recommendations.click()
+  await expect(page.getByText('Refreshing recommendations…')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Suggestion 1' })).toBeVisible()
+  expect(calls).toBe(2)
+  fresh.resolve()
+  await expect(page.getByRole('heading', { name: 'Suggestion 2' })).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Suggestion 3' })).toBeVisible()
+  expect(calls).toBe(3)
 })
 
 test('empty recommendations do not imply an empty library', async ({ page }) => {
@@ -165,14 +215,15 @@ for (const width of [320, 390, 768, 1440]) {
     expect(bounds!.width).toBeGreaterThan(150)
     expect(await card.evaluate((element) => getComputedStyle(element).animationDuration)).toBe('0s')
     await page
-      .getByRole('button', { name: /^Inspect/ })
+      .getByRole('link', { name: /^View details for/ })
       .first()
       .click()
-    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page).toHaveURL('/games/20')
+    await expect(page.getByRole('heading', { name: games[0].name!, exact: true })).toBeVisible()
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true)
-    await page.keyboard.press('Escape')
+    await page.goBack()
     await page.getByRole('link', { name: 'Discover', exact: true }).click()
     await page.getByRole('link', { name: 'Recommendations', exact: true }).click()
     await expect(page.getByRole('article')).toHaveCount(3)

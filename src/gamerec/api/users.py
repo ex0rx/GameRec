@@ -10,11 +10,13 @@ from gamerec.api.auth import get_current_user
 from gamerec.core.auth_security import require_account_owner, require_trusted_origin
 from gamerec.db import get_db
 from gamerec.models.user import User
+from gamerec.schemas.game_details import GameLibraryContextResponse
 from gamerec.schemas.user_game_preference import (
     UserGamePreferenceRequest,
     UserGamePreferenceResponse,
 )
 from gamerec.schemas.user_library import LibrarySyncResponse, UserLibraryResponse
+from gamerec.services.game_details import get_game_library_context
 from gamerec.services.manual_library_sync import (
     LibrarySyncCoordinator,
     LibrarySyncError,
@@ -155,6 +157,29 @@ async def get_user_library_endpoint(
     user_game_library["sync_allowed"] = True
     user_game_library["preference_writes_allowed"] = True
     return user_game_library
+
+
+@router.get(
+    "/{steamid64}/library/{steam_app_id}", response_model=GameLibraryContextResponse
+)
+async def get_game_library_context_endpoint(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    steamid64: Annotated[str, Path(pattern=r"^[0-9]{17}$")],
+    steam_app_id: Annotated[int, Path(gt=0, le=2**31 - 1)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> GameLibraryContextResponse:
+    require_account_owner(current_user.steamid64, steamid64)
+    try:
+        context = await get_game_library_context(
+            db, current_user.steamid64, steam_app_id
+        )
+    except (SQLAlchemyError, OSError) as exc:
+        raise account_storage_error(exc) from None
+    if context is None:
+        raise HTTPException(
+            404, detail={"code": "game_not_found", "message": "Game not found."}
+        )
+    return context
 
 
 @router.put(

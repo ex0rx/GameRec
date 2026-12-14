@@ -1,0 +1,174 @@
+.game-details-content {
+  padding-bottom: 24px;
+}
+.game-details-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  margin-bottom: 24px;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.game-details-back:hover,
+.game-details-text-link:hover {
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.game-details-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 32px;
+}
+.game-details-hero > .artwork {
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+.game-details-intro {
+  min-width: 0;
+}
+.game-details-intro h1 {
+  margin-block: 12px 16px;
+  font-size: var(--text-xl);
+  font-weight: 550;
+  line-height: 1.25;
+  letter-spacing: -0.8px;
+  overflow-wrap: anywhere;
+}
+.game-details-intro h1:focus,
+.game-details-message h1:focus {
+  outline: none;
+}
+.game-details-genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.game-details-genres li {
+  padding: 5px 8px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  color: var(--color-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.game-details-muted,
+.game-details-reviews,
+.game-details-information,
+.game-details-library {
+  color: var(--color-muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.game-details-reviews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+.game-details-steam {
+  margin-top: 24px;
+}
+.game-details-description,
+.game-details-information,
+.game-details-library {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--color-line);
+}
+.game-details-content h2 {
+  margin-bottom: 16px;
+  color: var(--color-ink);
+  font-size: 16px;
+  font-weight: 550;
+}
+.game-details-description p {
+  max-width: 76ch;
+  font-size: 16px;
+  line-height: 1.8;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.game-details-information dl {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+.game-details-information dl > div {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 16px;
+}
+.game-details-information dd,
+.game-details-playtime dd {
+  margin: 0;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+.game-details-owned {
+  color: var(--color-ink);
+}
+.game-details-playtime {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  margin-block: 16px;
+}
+.game-details-unowned {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+.game-details-text-link {
+  color: var(--color-ink);
+  font-size: 12px;
+}
+.game-details-context-error .button,
+.game-details-refresh .button,
+.game-details-library > .button {
+  margin-top: 12px;
+}
+.game-details-refresh {
+  margin-bottom: 24px;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.game-details-skeleton-copy {
+  display: grid;
+  gap: 16px;
+  padding-top: 16px;
+}
+.game-details-message h1 {
+  font-size: 28px;
+  font-weight: 550;
+}
+@media (max-width: 900px) {
+  .game-details-hero {
+    gap: 24px;
+  }
+}
+@media (max-width: 680px) {
+  .game-details-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .game-details-back {
+    margin-bottom: 16px;
+  }
+  .game-details-intro h1 {
+    font-size: 28px;
+  }
+  .game-details-information dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .game-details-description,
+  .game-details-information,
+  .game-details-library {
+    margin-top: 24px;
+  }
+}

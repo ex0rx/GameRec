@@ -627,9 +627,10 @@ input::placeholder {
   padding-top: 14px;
 }
 .game-title-row {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
 }
 .result-position {
   color: var(--color-muted);
@@ -642,13 +643,13 @@ input::placeholder {
   font-weight: 550;
   line-height: 1.6;
 }
-.game-title-row button {
+.game-title-row a {
   display: block;
   padding: 0;
   text-align: left;
   overflow-wrap: anywhere;
 }
-.game-title-row button:hover {
+.game-title-row a:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -1000,6 +1001,8 @@ input::placeholder {
   }
   .primary-nav {
     gap: 18px;
+    flex-wrap: wrap;
+    row-gap: 0;
   }
   .primary-nav a,
   .primary-nav button {
@@ -1339,11 +1342,13 @@ input::placeholder {
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
-.library-game-info h3 button {
+.library-game-info h3 a {
+  display: inline-flex;
+  align-items: center;
   min-height: 44px;
   text-align: left;
 }
-.library-game-info h3 button:hover {
+.library-game-info h3 a:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -1408,7 +1413,7 @@ input::placeholder {
   .library-game-info h3 {
     font-size: 12px;
   }
-  .library-game-info h3 button {
+  .library-game-info h3 a {
     min-height: 44px;
   }
   .library-playtime {

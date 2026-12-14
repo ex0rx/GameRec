@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query'
 import * as Dialog from '@radix-ui/react-dialog'
 import { ArrowUpRight, CircleAlert, MessageSquareText, X } from 'lucide-react'
 import { explainGame, errorMessage } from '../../api/client'
+import { hostedDeployment } from '../../api/hosted'
 import type { SearchGame } from '../../api/types'
 import { Artwork } from '../../components/Artwork'
 
@@ -34,7 +35,7 @@ export function ExplanationDrawer({ game, query, explainImmediately, trigger, on
   useEffect(() => {
     // Cancel before starting during StrictMode's development-only effect replay.
     const timer = window.setTimeout(() => {
-      if (explainImmediately && !started.current) {
+      if (!hostedDeployment && explainImmediately && !started.current) {
         started.current = true
         mutate()
       }
@@ -119,6 +120,9 @@ export function ExplanationDrawer({ game, query, explainImmediately, trigger, on
               ) : (
                 <div className="explanation-intro">
                   <p>Get a short explanation of how this game relates to your search.</p>
+                  {hostedDeployment && (
+                    <p>Generating an explanation sends your search terms and this game’s details to Groq.</p>
+                  )}
                   <button
                     className="button primary"
                     disabled={requested}

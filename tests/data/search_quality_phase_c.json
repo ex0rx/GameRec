@@ -1,0 +1,13 @@
+[
+  {"query": "Counter Strike 2", "category": "near_title", "exact_app_id": 730, "labels": {"730": 3}},
+  {"query": "Elden Ring", "category": "title", "exact_app_id": 1245620, "labels": {"1245620": 3}},
+  {"query": "Monster Hunter World", "category": "near_title", "exact_app_id": 582010, "labels": {"582010": 3, "1446780": 1}},
+  {"query": "multiplayer", "category": "metadata", "labels": {"730": 3, "1172470": 3, "440": 3, "578080": 3, "220": 0}},
+  {"query": "co-op", "category": "metadata", "labels": {"892970": 3, "108600": 3, "648800": 3, "582010": 3, "220": 0}},
+  {"query": "strategy", "category": "metadata", "labels": {"289070": 3, "281990": 3, "268500": 3, "1142710": 3}},
+  {"query": "simulation", "category": "metadata", "labels": {"255710": 3, "227300": 3, "413150": 3, "2406770": 0}},
+  {"query": "co-op survival", "category": "descriptive", "labels": {"892970": 3, "108600": 3, "648800": 3, "1326470": 3, "962130": 3, "1623730": 2}},
+  {"query": "story driven shooter", "category": "descriptive", "labels": {"1237970": 3, "286690": 3, "412020": 3, "220": 3, "782330": 2, "730": 0}},
+  {"query": "open world game with crafting and exploration", "category": "descriptive", "labels": {"892970": 3, "648800": 3, "1623730": 3, "264710": 3, "275850": 3, "730": 0}},
+  {"query": "cooperative survival game with progression", "category": "descriptive", "labels": {"892970": 3, "108600": 3, "1326470": 3, "1604030": 3, "962130": 3, "648800": 3}}
+]

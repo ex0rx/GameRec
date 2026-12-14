@@ -7,8 +7,8 @@ export const currentUserKey = ['current-user'] as const
 export const logoutKey = ['auth-logout'] as const
 // A request fence only; identity remains exclusively in the current-user query.
 const generations = new WeakMap<QueryClient, number>()
-const queryRoots = new Set(['steam-library', 'recommendations'])
-const mutationRoots = new Set(['game-preference', 'library-sync'])
+const queryRoots = new Set(['steam-library', 'library-game', 'recommendations', 'recommendation-explanation', 'saved-games', 'saved-game-status'])
+const mutationRoots = new Set(['game-preference', 'library-sync', 'saved-game-write'])
 
 export function readSessionGeneration(client: QueryClient) {
   return generations.get(client) ?? 0

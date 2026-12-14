@@ -1,3 +1,4 @@
+import { hostedDeployment } from './hosted'
 import type {
   CurrentUser,
   GamePreference,
@@ -8,9 +9,15 @@ import type {
   RecommendationOptions,
   RecommendationRequest,
   RecommendationResponse,
+  RecommendationExplanationResponse,
   SearchExplanationRequest,
   SearchExplanationResponse,
   SearchGamesResponse,
+  TitleSuggestionsResponse,
+  GameDetails,
+  GameLibraryContext,
+  SavedGamesResponse,
+  SavedGameStatus,
 } from './types'
 
 export class ApiError extends Error {
@@ -26,6 +33,33 @@ export class ApiError extends Error {
 
 const baseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
 export const steamLoginUrl = `${baseUrl}/auth/steam/login`
+
+export async function waitForHostedApi(signal?: AbortSignal): Promise<void> {
+  const deadline = AbortSignal.timeout(95_000)
+  const waitSignal = signal ? AbortSignal.any([signal, deadline]) : deadline
+  while (!waitSignal.aborted) {
+    try {
+      const response = await fetch(`${baseUrl}/health`, {
+        cache: 'no-store',
+        credentials: 'omit',
+        signal: AbortSignal.any([waitSignal, AbortSignal.timeout(75_000)]),
+      })
+      if (response.ok && response.headers.get('Content-Type')?.includes('application/json')) {
+        const health = await response.json()
+        if (health?.status === 'ok') return
+      } else {
+        await response.body?.cancel()
+      }
+    } catch {
+      // A cold origin may have no response yet. Only repeat the liveness read.
+    }
+    if (!waitSignal.aborted) {
+      await new Promise((resolve) => setTimeout(resolve, 2_000))
+    }
+  }
+  signal?.throwIfAborted()
+  throw new ApiError(503, 'hosting_unavailable')
+}
 
 async function request<T>(path: string, init: RequestInit): Promise<T> {
   let response: Response
@@ -113,6 +147,23 @@ export function searchGames(params: URLSearchParams, signal: AbortSignal) {
   return request<SearchGamesResponse>(`/search/games?${params.toString()}`, { signal })
 }
 
+export function suggestGameTitles(query: string, signal: AbortSignal) {
+  const params = new URLSearchParams({ q: query, limit: '8' })
+  return request<TitleSuggestionsResponse>(`/search/games/suggest?${params}`, { signal })
+}
+
+export function getGameDetails(appId: number, signal?: AbortSignal): Promise<GameDetails> {
+  return request<GameDetails>(`/games/${appId}`, { signal })
+}
+
+export function getGameLibraryContext(
+  steamId: string, appId: number, signal?: AbortSignal,
+): Promise<GameLibraryContext> {
+  return request<GameLibraryContext>(
+    `/users/${encodeURIComponent(steamId.trim())}/library/${appId}`, { signal },
+  )
+}
+
 export function explainGame(body: SearchExplanationRequest, signal: AbortSignal) {
   return request<SearchExplanationResponse>('/explanations/search', {
     method: 'POST',
@@ -136,6 +187,31 @@ export function getRecommendations(
   })
 }
 
+export function explainRecommendation(appId: number, signal: AbortSignal) {
+  return request<RecommendationExplanationResponse>('/recommendations/explanations', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ steam_app_id: appId }),
+    signal,
+  })
+}
+
+export function recommendationExplanationErrorMessage(error: unknown): string {
+  const status = error instanceof ApiError ? error.status : 0
+  if (status === 401) return 'Your session has ended. Sign in with Steam to continue.'
+  if (error instanceof ApiError && error.code === 'csrf_failed')
+    return 'The request origin could not be verified. Refresh this page before retrying.'
+  if (status === 403) return 'This explanation is only available to the signed-in account.'
+  if (status === 404)
+    return 'This game is no longer in your current recommendations. Refresh your suggestions.'
+  if (status === 422) return 'This explanation request could not be accepted. Refresh your suggestions.'
+  if (status === 429) return 'The explanation service reached its usage limit. Try again later.'
+  if (status === 504) return 'The explanation took too long. You can try again.'
+  if (status === 502) return 'The explanation could not be completed. Please try again.'
+  if (status === 0) return 'Could not connect. Check your connection and try again.'
+  return 'Explanations are temporarily unavailable. Your recommendations are still here.'
+}
+
 export function getSteamLibrary(
   steamId: string,
   options: LibraryOptions = {},
@@ -155,7 +231,7 @@ export async function syncSteamLibrary(
   steamId: string,
   signal?: AbortSignal,
 ): Promise<LibrarySyncResponse> {
-  const timeout = AbortSignal.timeout(180_000)
+  const timeout = AbortSignal.timeout(hostedDeployment ? 100_000 : 180_000)
   try {
     return await request<LibrarySyncResponse>(
       `/users/${encodeURIComponent(steamId.trim())}/library/sync`,
@@ -170,6 +246,8 @@ export async function syncSteamLibrary(
 export function librarySyncErrorMessage(error: unknown): string {
   const status = error instanceof ApiError ? error.status : 0
   const code = error instanceof ApiError ? error.code : undefined
+  if (code === 'hosting_unavailable')
+    return 'GameRec is taking longer than expected to start. Try syncing again shortly.'
   if (status === 401) return 'Your session has ended. Sign in with Steam to sync your library.'
   if (code === 'csrf_failed')
     return 'The request origin could not be verified. Refresh this page before retrying.'
@@ -224,7 +302,24 @@ export function errorMessage(
       : 'Search is temporarily unavailable. Please try again shortly.'
   }
   if (status === 404) return 'This game is no longer available for an explanation.'
+  if (status === 429) return 'The explanation service reached its usage limit. Try again later.'
   if (status === 504) return 'The explanation took too long. You can try again.'
   if (status === 502) return 'The explanation could not be completed. Please try again.'
   return 'Explanations are temporarily unavailable. Your search results are still here.'
+}
+
+const savedGamesPath = '/users/me/saved-games'
+
+export function getSavedGames(limit: number, offset: number, signal: AbortSignal) {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+  return request<SavedGamesResponse>(`${savedGamesPath}?${params}`, { signal })
+}
+
+export function getSavedGameStatus(appIds: number[], signal: AbortSignal) {
+  const params = new URLSearchParams(appIds.map((id) => ['app_ids', String(id)]))
+  return request<SavedGameStatus>(`${savedGamesPath}/status?${params}`, { signal })
+}
+
+export function setGameSaved(appId: number, saved: boolean) {
+  return request<void>(`${savedGamesPath}/${appId}`, { method: saved ? 'PUT' : 'DELETE' })
 }

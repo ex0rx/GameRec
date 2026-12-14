@@ -184,7 +184,7 @@ test('successful logout clears private pages, persists signed-out refresh and pr
   await expect(rows(page)).toHaveCount(3)
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(page).toHaveURL('/discover')
-  await expect(signIn(page)).toBeVisible()
+  await expect(page.getByLabel('Steam account').getByRole('link', { name: 'Sign in with Steam', exact: true })).toBeVisible()
   const previousCount = calls.length
   await page.getByRole('link', { name: 'Library', exact: true }).click()
   await expect(rows(page)).toHaveCount(0)
@@ -205,9 +205,11 @@ test('failed logout revalidates rather than claiming the backend session ended',
   await expect(signIn(page)).toHaveCount(0)
 })
 
-test('authenticated fetches explicitly include browser-managed HttpOnly cookies and native CSRF origin', async ({ page, context }) => {
+test('authenticated fetches explicitly include browser-managed HttpOnly cookies and native CSRF origin', async ({ page, context, baseURL }) => {
   const syntheticCookie = 'synthetic-http-only-session'
-  await context.addCookies([{ name: 'gamerec_session', value: syntheticCookie, url: 'http://frontend:5173', httpOnly: true, sameSite: 'Lax' }])
+  if (!baseURL) throw new Error('Playwright baseURL is required')
+  const frontendOrigin = new URL(baseURL).origin
+  await context.addCookies([{ name: 'gamerec_session', value: syntheticCookie, url: frontendOrigin, httpOnly: true, sameSite: 'Lax' }])
   await mockCurrentUser(page, USER_A)
   await privateResponses(page)
   await page.addInitScript(() => {
@@ -231,7 +233,7 @@ test('authenticated fetches explicitly include browser-managed HttpOnly cookies 
   await expect(rows(page)).toHaveCount(3)
   await rows(page).first().getByRole('button', { name: /^Like / }).click()
   await expect.poll(() => observedCookie).toContain(`gamerec_session=${syntheticCookie}`)
-  expect(observedOrigin).toBe('http://frontend:5173')
+  expect(observedOrigin).toBe(frontendOrigin)
   const calls = await page.evaluate(() => (window as unknown as { authFetchCalls: { path: string; credentials: string }[] }).authFetchCalls)
   expect(calls.every((call) => call.credentials === 'include')).toBe(true)
   await expect(page.locator('body')).not.toContainText(syntheticCookie)
@@ -301,7 +303,7 @@ for (const width of [320, 390, 768, 1440]) {
     await signOut.focus()
     await expect(signOut).toBeFocused()
     await page.keyboard.press('Tab')
-    await expect(page.getByRole('link', { name: 'Discover', exact: true })).toBeFocused()
+    await expect(page.getByRole('link', { name: 'Home', exact: true })).toBeFocused()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     if (width === 390 || width === 1440) {
       await page.screenshot({ path: `live-results/auth/phase2c/signed-in-${width}.png`, animations: 'disabled' })

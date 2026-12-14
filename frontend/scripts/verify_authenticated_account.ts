@@ -1,6 +1,7 @@
 /** Explicit browser-only verification; never exports an identity or session cookie. */
 import {
   ApiError,
+  getCurrentUser,
   getRecommendations,
   getSteamLibrary,
   syncSteamLibrary,
@@ -23,22 +24,86 @@ function errorStatus(error: unknown) {
   return error instanceof ApiError ? error.status : 0
 }
 
-function compare(before: RecommendationResponse, after: RecommendationResponse) {
+export function compareRecommendationStages(before: RecommendationResponse, after: RecommendationResponse) {
   const original = new Map(
     before.games.map((game, index) => [game.steam_app_id, { game, rank: index + 1 }]),
   )
-  return after.games.map((game, index) => {
-    const previous = original.get(game.steam_app_id)
+  const updated = new Map(
+    after.games.map((game, index) => [game.steam_app_id, { game, rank: index + 1 }]),
+  )
+  return [...new Set([...original.keys(), ...updated.keys()])].map((appId) => {
+    const previous = original.get(appId)
+    const current = updated.get(appId)
     return {
-      steam_app_id: game.steam_app_id,
+      steam_app_id: appId,
       before_rank: previous?.rank ?? null,
-      after_rank: index + 1,
+      after_rank: current?.rank ?? null,
       before_hybrid_score: previous?.game.hybrid_score ?? null,
-      after_hybrid_score: game.hybrid_score,
+      after_hybrid_score: current?.game.hybrid_score ?? null,
       before_affinity_score: previous?.game.affinity_score ?? null,
-      after_affinity_score: game.affinity_score,
+      after_affinity_score: current?.game.affinity_score ?? null,
+      before_scores: previous?.game ?? null,
+      after_scores: current?.game ?? null,
     }
   })
+}
+
+type RecommendationStage = 'baseline' | 'liked' | 'disliked' | 'cleared'
+
+export async function captureRecommendationStage(stage: RecommendationStage) {
+  if (!['baseline', 'liked', 'disliked', 'cleared'].includes(stage)) throw new ApiError(422)
+  const user = await getCurrentUser()
+  if (!user) throw new ApiError(401)
+  const started = performance.now()
+  const response = await getRecommendations(user.steamid64)
+  return { stage, ...response, latency_ms: performance.now() - started }
+}
+
+/** Save before a page reload clears DevTools variables; no browser storage is used. */
+export async function saveRecommendationStage(stage: RecommendationStage) {
+  const report = await captureRecommendationStage(stage)
+  const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], {
+    type: 'application/json',
+  }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `gamerec-phase2d-${stage}.json`
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 0)
+  return report
+}
+
+/** Twenty sequential authenticated reads, excluding two warm-ups; no session export. */
+export async function measureCurrentUser() {
+  for (let index = 0; index < 2; index++) {
+    if (!await getCurrentUser()) throw new ApiError(401)
+  }
+  const latencies: number[] = []
+  const errorStatuses: number[] = []
+  for (let index = 0; index < 20; index++) {
+    const started = performance.now()
+    try {
+      if (!await getCurrentUser()) throw new ApiError(401)
+      latencies.push(performance.now() - started)
+    } catch (error) {
+      errorStatuses.push(errorStatus(error))
+    }
+  }
+  latencies.sort((a, b) => a - b)
+  const midpoint = Math.floor(latencies.length / 2)
+  return {
+    warmups: 2,
+    requests: 20,
+    successes: latencies.length,
+    errors: errorStatuses.length,
+    error_statuses: errorStatuses,
+    median_ms: latencies.length
+      ? (latencies[midpoint] + latencies[Math.floor((latencies.length - 1) / 2)]) / 2
+      : null,
+    p95_ms: latencies[Math.ceil(latencies.length * 0.95) - 1] ?? null,
+    minimum_ms: latencies[0] ?? null,
+    maximum_ms: latencies.at(-1) ?? null,
+  }
 }
 
 export async function verifyAuthenticatedAccount(options: { sync: boolean }) {
@@ -81,7 +146,7 @@ export async function verifyAuthenticatedAccount(options: { sync: boolean }) {
     recommendations_restored: null as RecommendationResponse | null,
     changed_scores_or_order: null as boolean | null,
     restored_scores_and_order: null as boolean | null,
-    comparison: [] as ReturnType<typeof compare>,
+    comparison: [] as ReturnType<typeof compareRecommendationStages>,
     cross_account_sync_status: null as number | null,
     cross_account_preference_status: null as number | null,
     cross_account_library_status: null as number | null,
@@ -118,7 +183,7 @@ export async function verifyAuthenticatedAccount(options: { sync: boolean }) {
       }
       report.recommendations_disliked = await getRecommendations(id)
       report.preference_checked = true
-      report.comparison = compare(
+      report.comparison = compareRecommendationStages(
         report.recommendations_baseline,
         report.recommendations_disliked,
       )

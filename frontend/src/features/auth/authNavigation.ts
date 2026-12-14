@@ -1,12 +1,19 @@
+import { gamePath, parseSteamAppId } from '../games/gamePath'
+
 /** Only a short-lived local destination is persisted; identity and tokens are not. */
 export const LOGIN_DESTINATION_KEY = 'gamerec.auth.returnTo'
 const LOGIN_DESTINATION_TTL = 10 * 60 * 1000
-const destinations = ['/discover', '/library', '/recommendations'] as const
-type LoginDestination = (typeof destinations)[number]
+const destinations = ['/', '/discover', '/library', '/recommendations', '/saved-games'] as const
+function isLoginDestination(path: unknown): path is string {
+  if (typeof path !== 'string') return false
+  if (destinations.some((destination) => destination === path)) return true
+  const id = parseSteamAppId(path.split('/')[2])
+  return id !== null && path === gamePath(id)
+}
 
-function destinationFor(pathname: string): LoginDestination {
+function destinationFor(pathname: string): string {
   if (pathname === '/library' || /^\/library\/[^/]+\/?$/.test(pathname)) return '/library'
-  return pathname === '/recommendations' ? '/recommendations' : '/discover'
+  return pathname !== '/discover' && isLoginDestination(pathname) ? pathname : '/'
 }
 
 export function rememberLoginDestination(pathname: string, now = Date.now()): void {
@@ -16,7 +23,7 @@ export function rememberLoginDestination(pathname: string, now = Date.now()): vo
       JSON.stringify({ path: destinationFor(pathname), createdAt: now }),
     )
   } catch {
-    // Login still works when browser storage is unavailable; Discover is the fallback.
+    // Login still works when browser storage is unavailable; Home is the fallback.
   }
 }
 
@@ -28,7 +35,7 @@ export function clearLoginDestination(): void {
   }
 }
 
-export function consumeLoginDestination(now = Date.now()): LoginDestination | null {
+export function consumeLoginDestination(now = Date.now()): string | null {
   try {
     const raw = window.sessionStorage.getItem(LOGIN_DESTINATION_KEY)
     clearLoginDestination()
@@ -38,7 +45,7 @@ export function consumeLoginDestination(now = Date.now()): LoginDestination | nu
       !entry ||
       typeof entry !== 'object' ||
       !('path' in entry) ||
-      !destinations.some((path) => path === entry.path) ||
+      !isLoginDestination(entry.path) ||
       !('createdAt' in entry) ||
       typeof entry.createdAt !== 'number' ||
       !Number.isSafeInteger(entry.createdAt) ||
@@ -47,7 +54,8 @@ export function consumeLoginDestination(now = Date.now()): LoginDestination | nu
     ) {
       return null
     }
-    return entry.path as LoginDestination
+    // Previous builds stored Discover for ordinary sign-in; Home replaces that default.
+    return entry.path === '/discover' ? '/' : entry.path
   } catch {
     return null
   }

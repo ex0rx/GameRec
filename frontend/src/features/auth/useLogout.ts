@@ -27,7 +27,7 @@ export function useLogout() {
         // The auth query exposes uncertainty; never claim a confirmed logout.
       }
       void client.invalidateQueries({ predicate: (query) =>
-        query.queryKey[0] === 'steam-library' || query.queryKey[0] === 'recommendations',
+        ['steam-library', 'library-game', 'recommendations', 'saved-games', 'saved-game-status'].includes(String(query.queryKey[0])),
       })
     },
   })

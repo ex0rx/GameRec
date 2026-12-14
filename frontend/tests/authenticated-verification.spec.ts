@@ -177,3 +177,62 @@ test('anonymous verification stops before sync or preference work', async ({ pag
   expect(state.syncs).toBe(0)
   expect(state.writes).toEqual([])
 })
+
+test('stage capture and warm auth timing are read-only and omit identity', async ({ page }) => {
+  const state = await setup(page)
+  await expect(page.getByText('Signed in with Steam', { exact: true })).toBeVisible()
+  let authReads = 0
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/auth/me') authReads++
+  })
+  const download = page.waitForEvent('download')
+  const report = await page.evaluate(async () => {
+    const path = '/scripts/verify_authenticated_account.ts'
+    const module = await import(path) as typeof import('../scripts/verify_authenticated_account')
+    const stage = await module.saveRecommendationStage('baseline')
+    const timing = await module.measureCurrentUser()
+    return { stage, timing }
+  })
+  expect((await download).suggestedFilename()).toBe('gamerec-phase2d-baseline.json')
+  expect(report.stage.stage).toBe('baseline')
+  expect(report.stage.games[0].steam_app_id).toBe(20)
+  expect(report.stage.latency_ms).toBeGreaterThanOrEqual(0)
+  expect(report.timing.requests).toBe(20)
+  expect(report.timing.warmups).toBe(2)
+  expect(report.timing.successes).toBe(20)
+  expect(report.timing.errors).toBe(0)
+  expect(authReads).toBe(23)
+  expect(JSON.stringify(report)).not.toContain(owner)
+  expect(state.signedIn).toBe(true)
+  expect(state.writes).toEqual([])
+  expect(state.syncs).toBe(0)
+})
+
+test('stage comparison reports games dropped from and entering the returned top K', async ({ page }) => {
+  await setup(page)
+  const comparison = await page.evaluate(async () => {
+    const path = '/scripts/verify_authenticated_account.ts'
+    const module = await import(path) as typeof import('../scripts/verify_authenticated_account')
+    const before = await module.captureRecommendationStage('baseline')
+    const after = { ...before, games: [{ ...before.games[0], steam_app_id: 21 }] }
+    return module.compareRecommendationStages(before, after)
+  })
+  expect(comparison.map((entry) => entry.steam_app_id)).toEqual([20, 21])
+  expect(comparison[0].before_rank).toBe(1)
+  expect(comparison[0].after_rank).toBeNull()
+  expect(comparison[1].before_rank).toBeNull()
+  expect(comparison[1].after_rank).toBe(1)
+  expect(comparison[0].before_scores?.review_quality).toBe(0.9)
+})
+
+test('read-only stage capture requires a session before any recommendations are requested', async ({ page }) => {
+  const state = await setup(page, 'anonymous')
+  const capture = page.evaluate(async () => {
+    const path = '/scripts/verify_authenticated_account.ts'
+    const module = await import(path) as typeof import('../scripts/verify_authenticated_account')
+    return module.captureRecommendationStage('baseline')
+  })
+  await expect(capture).rejects.toThrow('401')
+  expect(state.writes).toEqual([])
+  expect(state.syncs).toBe(0)
+})

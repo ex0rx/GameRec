@@ -108,3 +108,55 @@ test('expiry removes private query and mutation data while preserving public dis
   expect(state.privateMutations).toBe(0)
   expect(state.publicData).toEqual({ query: 'public discovery remains cached' })
 })
+
+test('the real logout hook removes private caches and fences a delayed auth read before another login', async ({ page }) => {
+  await mockPrivateReads(page)
+  await page.route('**/api/users/*/preferences/40', (route) => route.fulfill({
+    json: { steamid64: USER_A, steam_app_id: 40, preference: 'liked', preference_last_updated_at: '2026-11-15T12:00:00Z' },
+  }))
+  let release!: () => void
+  const held = new Promise<void>((resolve) => { release = resolve })
+  let entered!: () => void
+  const started = new Promise<void>((resolve) => { entered = resolve })
+  await page.route('**/api/auth/me', async (route) => {
+    entered()
+    await held
+    await route.fulfill({ json: { steamid64: USER_A } }).catch(() => {})
+  })
+  let logoutCalls = 0
+  await page.route('**/api/auth/logout', (route) => {
+    logoutCalls++
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/tests/auth-cache.html')
+  await expect(page.getByTestId('library-name')).toHaveText('Current account A')
+  await expect(page.getByTestId('recommendation-name')).toHaveText('Recommendation A')
+  await page.getByRole('button', { name: 'Like test game' }).click()
+  await expect(page.getByTestId('mutation-state')).toHaveText('idle')
+  await expect.poll(async () => (await cacheState(page)).privateMutations).toBe(1)
+  await page.evaluate(async () => {
+    const path = '/tests/auth-cache-harness.tsx'
+    const harness = await import(path) as typeof import('./auth-cache-harness')
+    harness.startHarnessAuthenticationRead()
+  })
+  await started
+  const cancelled = page.waitForEvent('requestfailed', (request) => new URL(request.url()).pathname === '/api/auth/me')
+  await page.getByRole('button', { name: 'Sign out test session' }).click()
+  await expect(page.getByTestId('logout-state')).toHaveText('signed out')
+  await cancelled
+  expect(logoutCalls).toBe(1)
+  const loggedOut = await cacheState(page)
+  expect(loggedOut.identity).toBeNull()
+  expect(loggedOut.privateData).toEqual([])
+  expect(loggedOut.privateMutations).toBe(0)
+  expect(loggedOut.publicData).toEqual({ query: 'public discovery remains cached' })
+  await changeSession(page, USER_B)
+  await expect(page.getByTestId('library-name')).toHaveText('Current account B')
+  await expect(page.getByTestId('recommendation-name')).toHaveText('Recommendation B')
+  release()
+  const current = await cacheState(page)
+  expect(current.identity).toBe(USER_B)
+  expect(JSON.stringify(current.privateData)).not.toContain(USER_A)
+  expect(current.privateMutations).toBe(0)
+  expect(current.publicData).toEqual(loggedOut.publicData)
+})

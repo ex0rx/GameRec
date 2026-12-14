@@ -3,6 +3,9 @@ import type { Page } from '@playwright/test'
 /** Synthetic session response only; no application auth dependency is bypassed. */
 export async function mockCurrentUser(page: Page, steamId: string | null) {
   const session = { steamId }
+  await page.route((url) => url.pathname === '/api/users/me/saved-games/status', (route) =>
+    route.fulfill({ json: { saved_app_ids: [] } }),
+  )
   await page.route((url) => url.pathname === '/api/auth/me', (route) =>
     session.steamId
       ? route.fulfill({ json: { steamid64: session.steamId } })

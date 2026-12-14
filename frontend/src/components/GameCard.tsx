@@ -1,5 +1,7 @@
 import { ArrowUpRight, MessageSquareText } from 'lucide-react'
+import { SaveGameControl } from '../features/saved-games/SaveGameControl'
 import { Artwork } from './Artwork'
+import { GameDetailsLink } from '../features/games/GameDetailsLink'
 
 export interface CardGame {
   steam_app_id: number
@@ -9,30 +11,30 @@ export interface CardGame {
 interface Props {
   game: CardGame
   position: number
-  onInspect: (trigger: HTMLElement) => void
   onExplain?: (trigger: HTMLElement) => void
 }
 
-export function GameCard({ game, position, onInspect, onExplain }: Props) {
+export function GameCard({ game, position, onExplain }: Props) {
   const title = game.name?.trim() || `Steam app ${game.steam_app_id}`
   return (
     <article className="game-card">
-      <button
+      <GameDetailsLink
         className="game-cover-button"
-        onClick={(event) => onInspect(event.currentTarget)}
-        aria-label={`Inspect ${title}`}
+        appId={game.steam_app_id}
+        aria-label={`View details for ${title}`}
       >
         <Artwork appId={game.steam_app_id} name={title} />
         <span className="cover-inspect" aria-hidden="true">
-          Inspect game <ArrowUpRight size={16} />
+          View details <ArrowUpRight size={16} />
         </span>
-      </button>
+      </GameDetailsLink>
       <div className="game-info">
         <div className="game-title-row">
           <span className="result-position">{String(position).padStart(2, '0')}</span>
           <h3>
-            <button onClick={(event) => onInspect(event.currentTarget)}>{title}</button>
+            <GameDetailsLink appId={game.steam_app_id}>{title}</GameDetailsLink>
           </h3>
+          <SaveGameControl appId={game.steam_app_id} title={title} />
         </div>
         <div className="game-actions">
           {onExplain ? (
@@ -40,9 +42,9 @@ export function GameCard({ game, position, onInspect, onExplain }: Props) {
               <MessageSquareText size={14} aria-hidden="true" /> Why this game?
             </button>
           ) : (
-            <button className="explain-link" onClick={(event) => onInspect(event.currentTarget)}>
+            <GameDetailsLink className="explain-link" appId={game.steam_app_id}>
               View details
-            </button>
+            </GameDetailsLink>
           )}
           <a
             href={`https://store.steampowered.com/app/${game.steam_app_id}/`}

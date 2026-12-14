@@ -1,29 +1,18 @@
-import { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { Library, RefreshCw } from 'lucide-react'
-import type { CurrentUser, RecommendedGame } from '../../api/types'
+import type { CurrentUser } from '../../api/types'
 import { errorMessage } from '../../api/client'
-import { GameCard } from '../../components/GameCard'
-import { GameDetailsDrawer } from '../../components/GameDetailsDrawer'
+import { RecommendationGameGrid } from './RecommendationGameGrid'
 import { ErrorState, ResultSkeleton } from '../../components/States'
 import { useRecommendations } from './useRecommendations'
 
 export function RecommendationsPage() {
   const { steamid64: steamId } = useOutletContext<CurrentUser>()
-  const [selection, setSelection] = useState<{
-    game: RecommendedGame
-    trigger: HTMLElement
-  } | null>(null)
   const query = useRecommendations(steamId)
+  const results = query.data
 
   return (
     <>
-      <header className="page-header">
-        <div className="breadcrumb">
-          GameRec <span>/</span> Recommendations
-        </div>
-        <span className="header-caption">A new place to start.</span>
-      </header>
       <div className="discovery-content recommendations-content">
         <div className="page-heading">
           <span className="small-label">Recommendations</span>
@@ -38,9 +27,9 @@ export function RecommendationsPage() {
           <div className="section-heading results-heading recommendations-heading">
             <div>
               <h2 id="recommendations-heading">Your suggestions</h2>
-              {query.data && !query.isFetching && !query.isError && (
+              {results && (
                 <span role="status">
-                  {query.data.games.length} {query.data.games.length === 1 ? 'game' : 'games'}{' '}
+                  {results.games.length} {results.games.length === 1 ? 'game' : 'games'}{' '}
                   returned
                 </span>
               )}
@@ -50,16 +39,23 @@ export function RecommendationsPage() {
               type="button"
               disabled={query.isFetching}
               onClick={() => {
-                setSelection(null)
                 void query.refetch()
               }}
             >
               <RefreshCw size={14} aria-hidden="true" /> Refresh
             </button>
           </div>
-          {query.isFetching || query.isPending ? (
+          {results && query.isFetching && (
+            <p className="recommendation-context" role="status">Refreshing recommendations…</p>
+          )}
+          {results && query.isError && !query.isFetching && (
+            <p className="recommendation-context" role="alert">
+              Could not refresh recommendations. Showing the last results. Select Refresh to retry.
+            </p>
+          )}
+          {!results && (query.isFetching || query.isPending) ? (
             <ResultSkeleton label="Loading recommendations" />
-          ) : query.isError ? (
+          ) : !results && query.isError ? (
             <ErrorState
               title="Recommendations couldn’t be loaded"
               message={errorMessage(query.error, 'recommendation')}
@@ -67,7 +63,7 @@ export function RecommendationsPage() {
                 void query.refetch()
               }}
             />
-          ) : query.data?.games.length === 0 ? (
+          ) : results?.games.length === 0 ? (
             <div className="feedback-state" role="status">
               <Library size={28} aria-hidden="true" />
               <h2>No recommendations available yet</h2>
@@ -77,21 +73,12 @@ export function RecommendationsPage() {
               </p>
             </div>
           ) : (
-            query.data && (
+            results && (
               <>
                 <p className="recommendation-context">
                   Informed by stored library ownership, playtime and preferences where available.
                 </p>
-                <div className="game-grid">
-                  {query.data.games.map((game, index) => (
-                    <GameCard
-                      key={game.steam_app_id}
-                      game={game}
-                      position={index + 1}
-                      onInspect={(trigger) => setSelection({ game, trigger })}
-                    />
-                  ))}
-                </div>
+                <RecommendationGameGrid key={steamId} steamId={steamId} games={results.games} />
                 <p className="catalogue-note">
                   Suggestions follow GameRec’s recommendation order and the currently indexed
                   catalogue.
@@ -105,13 +92,6 @@ export function RecommendationsPage() {
           <span>Find something worth playing.</span>
         </footer>
       </div>
-      {selection && (
-        <GameDetailsDrawer
-          game={selection.game}
-          trigger={selection.trigger}
-          onClose={() => setSelection(null)}
-        />
-      )}
     </>
   )
 }

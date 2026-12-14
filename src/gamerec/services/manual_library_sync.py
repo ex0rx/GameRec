@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gamerec.core.config import settings
 from gamerec.integrations.request_pacer import RequestPacer
 from gamerec.integrations.steam import fetch_steam_owned_games, normalise_owned_games
 from gamerec.models.game import Game
@@ -105,7 +106,12 @@ async def sync_library(
             timeout=30,
             event_hooks={"request": [pacer], "response": [observe_response]},
         ) as client:
-            async with asyncio.timeout(CORE_TIMEOUT_SECONDS):
+            async with asyncio.timeout(
+                settings.library_sync_core_timeout_seconds
+                or (
+                    60 if settings.environment == "production" else CORE_TIMEOUT_SECONDS
+                )
+            ):
                 try:
                     last_synced = await db.scalar(
                         select(User.library_last_synced_at).where(
@@ -181,7 +187,14 @@ async def sync_library(
                     metadata_enrichment="partial",
                 )
             try:
-                async with asyncio.timeout(METADATA_TIMEOUT_SECONDS):
+                async with asyncio.timeout(
+                    settings.library_sync_metadata_timeout_seconds
+                    or (
+                        15
+                        if settings.environment == "production"
+                        else METADATA_TIMEOUT_SECONDS
+                    )
+                ):
                     ids = [game["steam_app_id"] for game in games]
                     await get_steam_metadata(
                         db=db,

@@ -13,6 +13,7 @@ from gamerec.api.explanations import router as explanations_router
 from gamerec.api.games import router as games_router
 from gamerec.api.health import router as health_router
 from gamerec.api.recommendations import router as recommendations_router
+from gamerec.api.saved_games import router as saved_games_router
 from gamerec.api.search import router as search_router
 from gamerec.api.users import router as users_router
 from gamerec.core.auth_privacy import (
@@ -87,6 +88,7 @@ def create_app() -> FastAPI:
         search_router,
         explanations_router,
         users_router,
+        saved_games_router,
         recommendations_router,
         auth_router,
     ):

@@ -273,7 +273,9 @@ test('recommendation handoff fetches fresh server ordering without unrelated req
   let recommendationRequests = 0
   const unexpected: string[] = []
   page.on('request', (request) => {
-    if (/\/library\/sync|\/explanations/.test(request.url())) unexpected.push(request.url())
+    const path = new URL(request.url()).pathname
+    if (path.startsWith('/api/') && /\/library\/sync$|\/explanations/.test(path))
+      unexpected.push(path)
   })
   await page.route('**/api/recommendations', (route) => {
     recommendationRequests++
@@ -295,14 +297,14 @@ test('recommendation handoff fetches fresh server ordering without unrelated req
   })
   await page.goto('/library')
   await page.getByRole('link', { name: 'View recommendations' }).click()
-  await expect(page.getByRole('button', { name: 'Inspect First 0' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'View details for First 0' })).toBeVisible()
   await page.getByRole('link', { name: 'Library', exact: true }).click()
   await selectLibrary(page, USER_A)
   await like(page).click()
   await expect(like(page)).toHaveAttribute('aria-pressed', 'true')
   expect(recommendationRequests).toBe(1)
   await page.getByRole('link', { name: 'View recommendations' }).click()
-  await expect(page.getByRole('button', { name: 'Inspect First 1' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'View details for First 1' })).toBeVisible()
   expect(recommendationRequests).toBe(2)
   expect(unexpected).toEqual([])
 })

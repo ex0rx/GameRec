@@ -146,14 +146,18 @@ async def test_login_uses_trusted_urls_and_temporary_protected_cookie(client, se
     assert_private_headers(response)
 
 
-async def test_callback_establishes_session_only_after_verification(client, services):
+@pytest.mark.parametrize("success_path", ["/discover", "/"])
+async def test_callback_establishes_session_only_after_verification(
+    client, services, monkeypatch, success_path
+):
+    monkeypatch.setattr(settings, "auth_success_path", success_path)
     response = await client.get(
         "/auth/steam/callback",
         params=callback(),
         headers={"Cookie": f"gamerec_login={PRIVATE}"},
     )
     assert response.status_code == 303
-    assert response.headers["location"] == ORIGIN + "/discover"
+    assert response.headers["location"] == ORIGIN + success_path
     assert SESSION not in response.text
     assert SESSION not in response.headers["location"]
     cookies = response.headers.get_list("set-cookie")

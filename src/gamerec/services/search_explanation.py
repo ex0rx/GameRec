@@ -6,6 +6,8 @@ from dataclasses import dataclass
 import httpx
 from pydantic import ValidationError
 
+from gamerec.core.config import settings
+from gamerec.integrations.groq import chat_with_groq
 from gamerec.integrations.ollama import (
     OllamaChatResponse,
     OllamaResponseError,
@@ -115,15 +117,18 @@ async def generate_search_explanation(
             ollama_response=None,
         )
 
-    response = await chat_with_ollama(
-        client,
-        build_search_explanation_messages(context),
-        SearchExplanation.model_json_schema(),
-    )
+    messages = build_search_explanation_messages(context)
+    schema = SearchExplanation.model_json_schema()
+    response = None
+    if settings.explanation_provider == "groq":
+        content = await chat_with_groq(client, messages, schema)
+    else:
+        response = await chat_with_ollama(client, messages, schema)
+        content = response.message.content
     try:
-        explanation = SearchExplanation.model_validate_json(response.message.content)
+        explanation = SearchExplanation.model_validate_json(content)
     except ValidationError as exc:
         raise OllamaResponseError(
-            "Ollama returned an invalid search explanation"
+            "Explanation provider returned an invalid search explanation"
         ) from exc
     return SearchExplanationGeneration(explanation, response)

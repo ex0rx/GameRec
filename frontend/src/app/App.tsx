@@ -1,12 +1,37 @@
-import { ArrowUpRight, Compass, Library, ListFilter, MoveUpRight } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowUpRight, Bookmark, Compass, House, Library, ListFilter, MoveUpRight } from 'lucide-react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { DiscoveryPage } from '../features/discovery/DiscoveryPage'
+import { discoverSearchEnabled } from '../features/discovery/discoverSearchEnabled'
 import { RecommendationsPage } from '../features/recommendations/RecommendationsPage'
 import { LibraryPage } from '../features/library/LibraryPage'
 import { AccountControl } from '../features/auth/AccountControl'
 import { LegacyLibraryRoute, LoginReturn, RequireAuth } from '../features/auth/AuthBoundary'
+import { consumeLoginDestination } from '../features/auth/authNavigation'
+import { HomePage } from '../features/home/HomePage'
+import { ShellHeader } from '../components/ShellHeader'
+import { SavedGamesPage } from '../features/saved-games/SavedGamesPage'
+import { GameDetailsPage } from '../features/games/GameDetailsPage'
+import { useGameReturnScroll } from '../features/games/useGameNavigation'
+
+/** Resolve one-use login intent before mounting Home's private data queries. */
+function HomeEntry() {
+  const consumed = useRef(false)
+  const [destination, setDestination] = useState<string | null>()
+  useEffect(() => {
+    if (consumed.current) return
+    consumed.current = true
+    setDestination(consumeLoginDestination())
+  }, [])
+  if (destination === undefined) {
+    return <section className="feedback-state auth-state" role="status">Preparing Home…</section>
+  }
+  if (destination && destination !== '/') return <Navigate to={destination} replace />
+  return <HomePage />
+}
 
 export function App() {
+  useGameReturnScroll()
   const location = useLocation()
   return (
     <div className="app-shell">
@@ -15,7 +40,7 @@ export function App() {
         Skip to content
       </a>
       <aside className="sidebar">
-        <Link to="/discover" className="brand" aria-label="GameRec home">
+        <Link to="/" className="brand" aria-label="GameRec home">
           <span className="brand-mark" aria-hidden="true">
             g<span>.</span>
           </span>
@@ -26,14 +51,22 @@ export function App() {
         <AccountControl />
         <div className="nav-label">Your next session</div>
         <nav aria-label="Primary navigation" className="primary-nav">
-          <NavLink to="/discover">
-            <Compass size={18} aria-hidden="true" /> Discover
+          <NavLink to="/" end>
+            <House size={18} aria-hidden="true" /> Home
           </NavLink>
+          {discoverSearchEnabled && (
+            <NavLink to="/discover">
+              <Compass size={18} aria-hidden="true" /> Discover
+            </NavLink>
+          )}
           <NavLink to="/recommendations">
             <ListFilter size={18} aria-hidden="true" /> Recommendations
           </NavLink>
           <NavLink to="/library">
             <Library size={18} aria-hidden="true" /> Library
+          </NavLink>
+          <NavLink to="/saved-games">
+            <Bookmark size={18} aria-hidden="true" /> Saved Games
           </NavLink>
         </nav>
         <div className="sidebar-note">
@@ -45,12 +78,16 @@ export function App() {
         </div>
       </aside>
       <main id="main" className="main-content" tabIndex={-1}>
+        <ShellHeader />
         <Routes>
-          <Route path="/" element={<Navigate to="/discover" replace />} />
           <Route path="/discover" element={<DiscoveryPage />} />
-          <Route element={<RequireAuth key={location.pathname} />}>
+          <Route path="/games/:steamAppId" element={<GameDetailsPage />} />
+          <Route element={<RequireAuth key={location.pathname}
+            signedOutRedirect={location.pathname === '/' ? '/discover' : undefined} />}>
+            <Route path="/" element={<HomeEntry />} />
             <Route path="/recommendations" element={<RecommendationsPage />} />
             <Route path="/library" element={<LibraryPage />} />
+            <Route path="/saved-games" element={<SavedGamesPage />} />
             <Route path="/library/:steamid64" element={<LegacyLibraryRoute />} />
           </Route>
           <Route

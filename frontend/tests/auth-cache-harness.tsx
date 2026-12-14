@@ -13,6 +13,8 @@ import {
 import { useSteamLibrary } from '../src/features/library/useSteamLibrary'
 import { useUpdateGamePreference } from '../src/features/library/useUpdateGamePreference'
 import { useRecommendations } from '../src/features/recommendations/useRecommendations'
+import { currentUserOptions } from '../src/features/auth/useCurrentUser'
+import { useLogout } from '../src/features/auth/useLogout'
 import { USER_A } from './recommendation-fixtures'
 
 const client = createQueryClient()
@@ -30,6 +32,10 @@ export function expireHarnessSession() {
   const current = client.getQueryData<CurrentUser | null>(currentUserKey)
   if (current) expireSession(client, current.steamid64, readSessionGeneration(client))
   changeIdentity?.(null)
+}
+
+export function startHarnessAuthenticationRead() {
+  void client.fetchQuery(currentUserOptions(client)).catch(() => {})
 }
 
 export function readCacheState() {
@@ -55,6 +61,7 @@ function Harness() {
   const library = useSteamLibrary(identity)
   const recommendations = useRecommendations(identity)
   const preference = useUpdateGamePreference(identity ?? '', 40)
+  const logout = useLogout()
   return (
     <>
       <h1>Session isolation test harness</h1>
@@ -62,7 +69,9 @@ function Harness() {
       <output data-testid="recommendation-name">{recommendations.data?.games[0]?.name ?? ''}</output>
       <output data-testid="preference">{library.data?.games[0]?.preference ?? 'unrated'}</output>
       <output data-testid="mutation-state">{preference.isPending ? 'pending' : 'idle'}</output>
+      <output data-testid="logout-state">{logout.isPending ? 'pending' : logout.isSuccess ? 'signed out' : 'idle'}</output>
       <button onClick={() => preference.save('liked')} disabled={preference.isPending}>Like test game</button>
+      <button onClick={() => logout.mutate(undefined, { onSuccess: () => setIdentity(null) })} disabled={logout.isPending}>Sign out test session</button>
     </>
   )
 }

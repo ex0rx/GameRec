@@ -1,3 +1,4 @@
+import { mockGameDetails } from './game-details-fixtures'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { libraryGames, libraryResponse, pagedLibraryGames } from './library-fixtures'
@@ -8,6 +9,7 @@ const libraryRoute = '**/api/users/*/library?**'
 const rows = (page: Page) => page.locator('article.library-game-row')
 
 test.beforeEach(async ({ page }) => {
+  await mockGameDetails(page, Object.fromEntries(libraryGames.map((entry) => [entry.steam_app_id, entry.name])))
   await mockCurrentUser(page, USER_A)
   await page.route(libraryRoute, (route) => route.fulfill({ json: libraryResponse() }))
   await page.route('https://shared.fastly.steamstatic.com/**', (route) => route.abort())
@@ -231,24 +233,20 @@ test('game inspection is keyboard accessible and makes no explanation or mutatio
   })
   await page.goto('/library')
   await expect(rows(page)).toHaveCount(3)
-  const inspect = page.getByRole('button', { name: `Inspect ${libraryGames[0].name}`, exact: true })
+  const inspect = page.getByRole('link', { name: `View details for ${libraryGames[0].name}`, exact: true })
   await inspect.focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('dialog')).toBeVisible()
-  await expect(page.getByRole('dialog')).not.toContainText('recommendation set')
-  await expect(page.getByRole('button', { name: 'Close game details' })).toBeFocused()
-  await page.keyboard.press('Tab')
-  await expect(page.getByRole('link', { name: 'View on Steam', exact: true })).toBeFocused()
+  await expect(page).toHaveURL('/games/40')
+  await expect(page.getByRole('heading', { name: libraryGames[0].name, exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'View on Steam', exact: true })).toHaveAttribute(
-    'href',
-    'https://store.steampowered.com/app/40/',
+    'href', 'https://store.steampowered.com/app/40/',
   )
-  await page.keyboard.press('Tab')
-  await expect(page.getByRole('button', { name: 'Close game details' })).toBeFocused()
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(inspect).toBeFocused()
-  expect(calls).toEqual([`GET /api/users/${USER_A}/library`])
+  expect(calls).toContain('GET /api/games/40')
+  expect(calls.every((call) => call.startsWith('GET '))).toBe(true)
+  expect(calls.some((call) => call.includes('explanations'))).toBe(false)
+  await page.goBack()
+  await expect(rows(page)).toHaveCount(3)
+
 })
 
 test('Library link and reload use the session account without a URL identity', async ({
@@ -291,15 +289,15 @@ for (const width of [320, 390, 768, 1440]) {
         .evaluate((element) => getComputedStyle(element).animationDuration),
     ).toBe('0s')
     await page
-      .getByRole('button', { name: /^Inspect/ })
+      .getByRole('link', { name: /^View details for/ })
       .first()
       .click()
-    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page).toHaveURL('/games/40')
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true)
-    await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.goBack()
+    await expect(rows(page)).toHaveCount(3)
   })
 }
 

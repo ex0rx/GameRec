@@ -6,6 +6,7 @@ import httpx
 import pytest
 import pytest_asyncio
 from qdrant_client.http.exceptions import ApiException
+from qdrant_client.models import Document
 from sqlalchemy.exc import SQLAlchemyError
 
 from gamerec.api import search, users
@@ -75,6 +76,29 @@ async def test_success_response_schema_and_trimmed_query(client, services, fake_
         fake_db,
         qdrant,
         [0.0] * 384,
+        top_k=20,
+        filters=SearchFilters(),
+    )
+    qdrant.close.assert_awaited_once_with()
+
+
+async def test_cloud_inference_uses_the_existing_ranking_path(
+    client, services, fake_db, monkeypatch
+):
+    embedding, ranking, qdrant = services
+    monkeypatch.setattr(search.settings, "query_embedding_provider", "qdrant")
+    response = await client.get(
+        "/search/games", params={"query": "  survival crafting  "}
+    )
+
+    assert response.status_code == 200
+    embedding.assert_not_awaited()
+    ranking.assert_awaited_once_with(
+        fake_db,
+        qdrant,
+        Document(
+            text="survival crafting", model="sentence-transformers/all-minilm-l6-v2"
+        ),
         top_k=20,
         filters=SearchFilters(),
     )
@@ -223,3 +247,30 @@ async def test_user_route_fails_closed_when_auth_disabled(client, monkeypatch):
     assert response.status_code == 503
     assert response.json()["detail"]["code"] == "authentication_unavailable"
     library.assert_not_called()
+
+
+async def test_expansion_only_changes_embedding_input(client, services, fake_db):
+    embedding, ranking, _ = services
+    fake_db.scalar.return_value = False
+    response = await client.get(
+        "/search/games",
+        params={"query": "  SOULSLIKE with co-op  ", "limit": 10, "genres": "Action"},
+    )
+    assert response.status_code == 200
+    assert response.json()["query"] == "SOULSLIKE with co-op"
+    assert response.json()["limit"] == 10
+    embedding.assert_awaited_once_with("Souls-like action game with co-op")
+    assert ranking.call_args.kwargs["filters"] == SearchFilters(genres=["Action"])
+    assert ranking.call_args.kwargs["top_k"] == 10
+
+
+async def test_catalogue_title_with_genre_word_is_embedded_verbatim(
+    client, services, fake_db
+):
+    embedding, _, _ = services
+    fake_db.scalar.return_value = True
+    response = await client.get(
+        "/search/games", params={"query": "Soulslike Adventure"}
+    )
+    assert response.status_code == 200
+    embedding.assert_awaited_once_with("Soulslike Adventure")

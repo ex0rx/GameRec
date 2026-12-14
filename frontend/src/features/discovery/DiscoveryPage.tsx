@@ -5,10 +5,13 @@ import { errorMessage, searchGames } from '../../api/client'
 import type { SearchGame } from '../../api/types'
 import { EmptyState, ErrorState, ResultSkeleton } from '../../components/States'
 import { SearchForm } from './SearchForm'
+import { SavedStatusFailure } from '../saved-games/SaveGameControl'
+import { SavedStatusScope } from '../saved-games/SavedStatusScope'
 import { GameCard } from '../../components/GameCard'
 import { ExplanationDrawer } from './ExplanationDrawer'
 import { readSearchState, searchParams, validateSearch } from './searchState'
 import type { SearchState } from './searchState'
+import { discoverSearchEnabled } from './discoverSearchEnabled'
 
 interface Selection {
   game: SearchGame
@@ -18,6 +21,19 @@ interface Selection {
 }
 
 export function DiscoveryPage() {
+  if (discoverSearchEnabled) return <DiscoverySearch />
+
+  return (
+    <div className="discovery-content">
+      <div className="page-heading">
+        <h1>Discover</h1>
+        <p>Natural-language search is paused. You can still search by game title above.</p>
+      </div>
+    </div>
+  )
+}
+
+function DiscoverySearch() {
   const [params, setParams] = useSearchParams()
   const state = readSearchState(params)
   const submitted = params.has('query')
@@ -45,12 +61,6 @@ export function DiscoveryPage() {
 
   return (
     <>
-      <header className="page-header" data-has-search={submitted}>
-        <div className="breadcrumb">
-          GameRec <span>/</span> Discover
-        </div>
-        <span className="header-caption">Games, in your own words.</span>
-      </header>
       <div className={`discovery-content${submitted ? ' has-search' : ''}`}>
         <div className="page-heading">
           <span className="small-label">Discover</span>
@@ -95,21 +105,14 @@ export function DiscoveryPage() {
               <EmptyState />
             ) : (
               results.data && (
-                <>
+                <SavedStatusScope gameIds={results.data.games.map((game) => game.steam_app_id)}>
+                  <SavedStatusFailure />
                   <div className="game-grid">
                     {results.data.games.map((game, index) => (
                       <GameCard
                         key={game.steam_app_id}
                         game={game}
                         position={index + 1}
-                        onInspect={(trigger) =>
-                          setSelection({
-                            game,
-                            query: state.query.trim(),
-                            explain: false,
-                            trigger,
-                          })
-                        }
                         onExplain={(trigger) =>
                           setSelection({
                             game,
@@ -125,7 +128,7 @@ export function DiscoveryPage() {
                     Results come from the currently indexed Steam catalogue. Not every Steam game is
                     indexed.
                   </p>
-                </>
+                </SavedStatusScope>
               )
             )}
           </section>

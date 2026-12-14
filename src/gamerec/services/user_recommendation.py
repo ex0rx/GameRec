@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from math import hypot, isfinite, log1p
 
@@ -181,43 +182,21 @@ def merge_candidate_ids(
     return list(merged.values())
 
 
-async def get_multi_source_recommendation_candidates(
+async def score_candidates_to_profile(
     db: AsyncSession,
-    client: AsyncQdrantClient,
-    steamid64: str,
+    candidates: list[dict],
     user_profile_vector: list[float],
-    owned_ids: set[int],
-    profile_candidate_k: int = 1000,
-    seed_game_count: int = 8,
-    seed_candidate_k: int = 100,
-) -> CandidateGenerationResult:
-    """Union profile and seed retrieval, then score every candidate to the profile."""
-    if seed_candidate_k <= 0:
-        raise ValueError("seed_candidate_k must be positive")
-
-    profile_candidates = await get_user_recommendation_candidates(
-        client, user_profile_vector, candidate_k=profile_candidate_k
-    )
-    seeds = await get_representative_seed_games(db, steamid64, seed_game_count)
-    seed_candidates = []
-    for seed in seeds:
-        seed_candidates.extend(
-            await get_user_recommendation_candidates(
-                client, seed.vector, candidate_k=seed_candidate_k
-            )
-        )
-
-    merged = merge_candidate_ids(profile_candidates, seed_candidates)
-    unowned = filter_owned_games(merged, owned_ids)
+) -> list[dict]:
+    """Rescore candidates with their current stored vectors, dropping unusable vectors."""
     vectors = (
         await fetch_game_vectors(
-            db, [candidate["steam_app_id"] for candidate in unowned]
+            db, [candidate["steam_app_id"] for candidate in candidates]
         )
-        if unowned
+        if candidates
         else None
     ) or {}
-    candidates = []
-    for candidate in unowned:
+    scored = []
+    for candidate in candidates:
         vector = vectors.get(candidate["steam_app_id"])
         if vector is None or len(vector) != len(user_profile_vector):
             continue
@@ -228,7 +207,49 @@ async def get_multi_source_recommendation_candidates(
         except ValueError:  # A persisted zero vector cannot be scored.
             continue
         if isfinite(score):
-            candidates.append({**candidate, "score": score})
+            scored.append({**candidate, "score": score})
+    return scored
+
+
+async def get_multi_source_recommendation_candidates(
+    db: AsyncSession,
+    client: AsyncQdrantClient,
+    steamid64: str,
+    user_profile_vector: list[float],
+    owned_ids: set[int],
+    profile_candidate_k: int = 1000,
+    seed_game_count: int = 8,
+    seed_candidate_k: int = 100,
+    *,
+    seed_games: Sequence[UserGameProfile] | None = None,
+) -> CandidateGenerationResult:
+    """Union profile and seed retrieval, then score every candidate to the profile.
+
+    Supplied seeds let offline evaluation use training evidence exclusively.
+    None loads production seeds. An empty sequence opts out of seed retrieval.
+    """
+    if seed_candidate_k <= 0:
+        raise ValueError("seed_candidate_k must be positive")
+
+    profile_candidates = await get_user_recommendation_candidates(
+        client, user_profile_vector, candidate_k=profile_candidate_k
+    )
+    seeds = (
+        await get_representative_seed_games(db, steamid64, seed_game_count)
+        if seed_games is None
+        else seed_games
+    )
+    seed_candidates = []
+    for seed in seeds:
+        seed_candidates.extend(
+            await get_user_recommendation_candidates(
+                client, seed.vector, candidate_k=seed_candidate_k
+            )
+        )
+
+    merged = merge_candidate_ids(profile_candidates, seed_candidates)
+    unowned = filter_owned_games(merged, owned_ids)
+    candidates = await score_candidates_to_profile(db, unowned, user_profile_vector)
 
     return CandidateGenerationResult(
         candidates=candidates,

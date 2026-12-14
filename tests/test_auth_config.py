@@ -32,6 +32,13 @@ def test_secure_fixed_lifetimes_and_cookie_names_are_defaults():
     assert settings.auth_login_cookie_name == "gamerec_login"
 
 
+def test_home_success_path_uses_the_trusted_frontend_origin():
+    assert Settings.model_fields["auth_success_path"].default == "/"
+    settings = configured(auth_success_path="/")
+    assert settings.auth_success_url == "https://games.example/"
+    assert settings.auth_callback_url == "https://games.example/api/auth/steam/callback"
+
+
 def test_explicit_loopback_http_is_allowed_only_for_local_development():
     settings = configured(
         environment="development",

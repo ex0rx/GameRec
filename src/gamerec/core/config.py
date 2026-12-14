@@ -2,9 +2,10 @@
 
 import re
 from ipaddress import IPv6Address
+from typing import Literal
 from urllib.parse import urlsplit, urlunsplit
 
-from pydantic import Field, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,17 +16,27 @@ class Settings(BaseSettings):
     steam_api_key: str
     steamid64_test: str | None = None
     manual_library_sync_cooldown_seconds: int = Field(default=60, gt=0)
+    library_sync_core_timeout_seconds: float | None = Field(default=None, gt=0)
+    library_sync_metadata_timeout_seconds: float | None = Field(default=None, gt=0)
     embeddings_model_name: str
     embeddings_model_revision: str
     embeddings_vector_size: int = 384
     embedding_service_url: str = "http://embeddings:8100"
+    query_embedding_provider: Literal["http", "qdrant"] = "http"
     qdrant_host: str = "qdrant"
     qdrant_port: int = 6333
+    qdrant_url: str | None = None
+    qdrant_api_key: SecretStr | None = None
     qdrant_game_collection: str
     ollama_base_url: str = "http://ollama:11434"
     ollama_model: str = "qwen3:4b-instruct"
     ollama_connect_timeout: float = Field(default=5.0, gt=0)
     ollama_generation_timeout: float = Field(default=180.0, gt=0)
+    explanation_provider: Literal["ollama", "groq"] = "ollama"
+    groq_api_key: SecretStr | None = None
+    groq_model: str = "openai/gpt-oss-20b"
+    groq_timeout_seconds: float = Field(default=20.0, gt=0, le=45)
+    groq_max_concurrent_requests: int = Field(default=2, gt=0, le=8)
     redis_url: str = "redis://redis:6379/0"
     redis_timeout_seconds: float = Field(default=0.1, gt=0)
     explanation_cache_enabled: bool = False
@@ -36,12 +47,57 @@ class Settings(BaseSettings):
     auth_enabled: bool = False
     auth_public_base_url: str | None = None
     auth_frontend_origin: str | None = None
-    auth_success_path: str = "/discover"
+    auth_success_path: str = "/"
     auth_session_ttl_seconds: int = Field(default=604800, gt=0)
     auth_login_ttl_seconds: int = Field(default=600, gt=0)
     auth_cookie_secure: bool = True
     auth_session_cookie_name: str = "gamerec_session"
     auth_login_cookie_name: str = "gamerec_login"
+
+    @model_validator(mode="after")
+    def validate_providers(self) -> "Settings":
+        if self.qdrant_url:
+            try:
+                url = urlsplit(self.qdrant_url)
+                port = url.port
+            except ValueError:
+                raise ValueError("Invalid Qdrant cloud URL") from None
+            if (
+                url.scheme != "https"
+                or not url.hostname
+                or port == 0
+                or url.username is not None
+                or url.password is not None
+                or url.path not in {"", "/"}
+                or url.query
+                or url.fragment
+                or not self.qdrant_api_key
+                or not self.qdrant_api_key.get_secret_value().strip()
+            ):
+                raise ValueError("Qdrant cloud requires an HTTPS origin and API key")
+        elif self.qdrant_api_key or self.query_embedding_provider == "qdrant":
+            raise ValueError("Qdrant cloud settings require QDRANT_URL")
+        if self.query_embedding_provider == "qdrant" and (
+            self.embeddings_model_name.lower()
+            not in {"all-minilm-l6-v2", "sentence-transformers/all-minilm-l6-v2"}
+            or self.embeddings_vector_size != 384
+        ):
+            raise ValueError("Qdrant query inference requires 384-dimensional MiniLM")
+        if self.explanation_provider == "groq":
+            if (
+                not self.groq_api_key
+                or not self.groq_api_key.get_secret_value().strip()
+            ):
+                raise ValueError("Groq requires an API key")
+            if self.explanation_cache_enabled:
+                raise ValueError("Disable the Ollama explanation cache when using Groq")
+        if self.environment == "production" and (
+            (self.library_sync_core_timeout_seconds or 60)
+            + (self.library_sync_metadata_timeout_seconds or 15)
+            > 90
+        ):
+            raise ValueError("Production library sync requires a budget up to 90s")
+        return self
 
     @model_validator(mode="after")
     def validate_auth(self) -> "Settings":

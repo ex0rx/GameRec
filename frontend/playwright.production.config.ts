@@ -3,7 +3,7 @@ import config from './playwright.config'
 
 export default defineConfig({
   ...config,
-  testMatch: '**/library-sync.production.spec.ts',
+  testMatch: ['**/library-sync.production.spec.ts', '**/discover-paused.production.spec.ts'],
   testIgnore: [],
   outputDir: './live-results/production',
   workers: 1,

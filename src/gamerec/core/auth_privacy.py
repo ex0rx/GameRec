@@ -16,19 +16,23 @@ class AuthLogFilter(logging.Filter):
             and len(record.args) == 5
         ):
             args = list(record.args)
-            if (
-                str(args[2])
-                .split("?", 1)[0]
-                .rstrip("/")
-                .endswith("/auth/steam/callback")
-            ):
-                args[2] = str(args[2]).split("?", 1)[0] + "?[redacted]"
-                record.args = tuple(args)
+            path = str(args[2]).split("?", 1)[0]
+            if path.rstrip("/").endswith("/auth/steam/callback"):
+                args[2] = path + "?[redacted]"
+            elif private_account_path(path.removeprefix("/api")):
+                args[2] = re.sub(r"(/users/)[0-9]+", r"\1[redacted]", path)
+            record.args = tuple(args)
             return True
         original = record.getMessage()
         message = re.sub(r"(/openid/id/)[0-9]+", r"\1[redacted]", original)
         message = re.sub(
             r"(/auth/steam/callback/?)\?[^\s\"']*", r"\1?[redacted]", message
+        )
+        message = re.sub(
+            r"(https?://api\.steampowered\.com/[^\s?\"']*)\?[^\s\"']*",
+            r"\1?[redacted]",
+            message,
+            flags=re.IGNORECASE,
         )
         if message != original:
             record.msg, record.args = message, ()
@@ -37,7 +41,8 @@ class AuthLogFilter(logging.Filter):
 
 def private_account_path(path: str) -> bool:
     return (
-        path.startswith(("/auth/", "/users/")) or path.rstrip("/") == "/recommendations"
+        path.startswith(("/auth/", "/users/", "/recommendations/"))
+        or path.rstrip("/") == "/recommendations"
     )
 
 

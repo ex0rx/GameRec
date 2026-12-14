@@ -1,14 +1,13 @@
-import { useState } from 'react'
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Library } from 'lucide-react'
 import { ApiError, errorMessage } from '../../api/client'
-import type { CurrentUser, LibraryGame, LibraryResponse } from '../../api/types'
+import type { CurrentUser, LibraryResponse } from '../../api/types'
 import { ErrorState } from '../../components/States'
-import { GameDetailsDrawer } from '../../components/GameDetailsDrawer'
 import { LibraryGameRow } from './LibraryGameRow'
 import { LibrarySyncAction } from './LibrarySyncAction'
 import { useSteamLibrary } from './useSteamLibrary'
 import { LIBRARY_PAGE_SIZE, myLibraryPath, readLibraryPage } from './libraryState'
+import { formatLibrarySyncTime } from './syncTime'
 
 function LibrarySkeleton() {
   return (
@@ -30,43 +29,15 @@ function LibrarySkeleton() {
 }
 
 function LibraryGames({ data, steamId }: { data: LibraryResponse; steamId: string }) {
-  const [selection, setSelection] = useState<{ game: LibraryGame; trigger: HTMLElement } | null>(
-    null,
-  )
   return (
-    <>
-      <div className="library-games">
-        {data.games.map((game) => (
-          <LibraryGameRow
-            key={game.steam_app_id}
-            game={game}
-            steamId={steamId}
-            preferencesAllowed={data.preference_writes_allowed}
-            onInspect={(trigger) => setSelection({ game, trigger })}
-          />
-        ))}
-      </div>
-      {selection && (
-        <GameDetailsDrawer
-          game={selection.game}
-          trigger={selection.trigger}
-          description="A game recorded in this stored library. Visit Steam for descriptions, features and reviews."
-          onClose={() => setSelection(null)}
-        />
-      )}
-    </>
+    <div className="library-games">
+      {data.games.map((game) => (
+        <LibraryGameRow key={game.steam_app_id} game={game} steamId={steamId}
+          preferencesAllowed={data.preference_writes_allowed} />
+      ))}
+    </div>
   )
 }
-
-const syncFormat = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'UTC',
-  timeZoneName: 'short',
-})
 
 export function LibraryPage() {
   const { steamid64: steamId } = useOutletContext<CurrentUser>()
@@ -79,12 +50,6 @@ export function LibraryPage() {
 
   return (
     <>
-      <header className="page-header" data-has-library="true">
-        <div className="breadcrumb">
-          GameRec <span>/</span> Library
-        </div>
-        <span className="header-caption">Games and recorded playtime.</span>
-      </header>
       <div className="discovery-content library-content" data-has-library="true">
         <div className="page-heading">
           <span className="small-label">Library</span>
@@ -160,7 +125,7 @@ export function LibraryPage() {
                     <span>
                       Last synced{' '}
                       <time dateTime={data.library_last_synced_at}>
-                        {syncFormat.format(new Date(data.library_last_synced_at))}
+                        {formatLibrarySyncTime(data.library_last_synced_at)}
                       </time>
                     </span>
                   ) : (

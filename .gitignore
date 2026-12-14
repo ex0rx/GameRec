@@ -35,7 +35,8 @@ benchmark_results/explanations/
 .agents
 
 # docs
-docs
+/docs/*
+!/docs/DEPLOYMENT_REPORT.md
 
 # md
 AGENTS.md
@@ -47,3 +48,7 @@ frontend/dist/
 frontend/test-results/
 frontend/live-results/
 frontend/playwright-report/
+
+# Local public datasets used for offline evaluation
+/data/evaluation/
+/benchmark_results/steam200k/

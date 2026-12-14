@@ -1,0 +1,109 @@
+.saved-game-control,
+.saved-game-feedback {
+  min-width: 0;
+}
+
+.saved-game-button {
+  min-height: 36px;
+}
+
+.saved-game-feedback {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-block: 8px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.saved-game-metadata,
+.saved-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.saved-game-metadata {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.saved-empty-actions {
+  justify-content: center;
+}
+
+.game-title-row .saved-game-control {
+  display: contents;
+}
+
+.game-title-row .button.saved-game-button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+.game-title-row .saved-game-button[aria-pressed='true'],
+.game-title-row .saved-game-button:hover:not(:disabled) {
+  background: var(--color-ink);
+  color: var(--color-canvas);
+}
+
+.game-title-row .saved-game-button:focus-visible {
+  outline-color: currentColor;
+  outline-offset: -4px;
+}
+
+.game-title-row .saved-game-button:disabled {
+  opacity: 1;
+  color: var(--color-muted);
+}
+
+.game-title-row .saved-game-button svg {
+  width: 20px;
+  height: 20px;
+}
+
+.game-title-row .saved-game-feedback {
+  grid-column: 2 / -1;
+}
+
+.game-title-row .saved-game-label {
+  display: none;
+}
+
+.game-details-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.game-details-actions .game-details-steam {
+  margin-top: 0;
+}
+
+.game-details-actions .saved-game-button {
+  min-height: 40px;
+}
+
+@media (max-width: 560px) {
+  .saved-games-content .library-game-row > .saved-game-control {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 560px) {
+  .saved-games-content .artwork-fallback {
+    gap: 4px;
+    padding: 4px;
+  }
+
+  .saved-games-content .artwork-fallback svg {
+    width: 16px;
+    height: 16px;
+  }
+}

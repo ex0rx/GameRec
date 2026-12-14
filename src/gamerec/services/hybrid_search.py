@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from math import isfinite
 
 from qdrant_client import AsyncQdrantClient
+from qdrant_client.models import Document
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gamerec.services.hybrid_user_recommendation import (
@@ -60,7 +61,7 @@ class HybridSearchResult:
 async def hybrid_search_games(
     db: AsyncSession,
     client: AsyncQdrantClient,
-    query_embedding: list[float],
+    query_embedding: list[float] | Document,
     *,
     candidate_k: int = 1000,
     top_k: int = 20,

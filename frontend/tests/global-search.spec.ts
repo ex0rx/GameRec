@@ -48,7 +48,7 @@ for (const path of ['/', '/library', '/recommendations', '/discover']) {
     const queries = await setup(page, true)
     await page.goto(path)
     await expect(input(page)).toBeVisible()
-    await expect(input(page)).toHaveAttribute('placeholder', 'Search games or describe what you want to play…')
+    await expect(input(page)).toHaveAttribute('placeholder', 'Find a game by title')
     await expect(input(page)).toHaveAttribute('aria-expanded', 'false')
     expect(queries).toEqual([])
   })

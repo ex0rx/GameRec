@@ -52,7 +52,6 @@ export function LibraryPage() {
     <>
       <div className="discovery-content library-content" data-has-library="true">
         <div className="page-heading">
-          <span className="small-label">Library</span>
           <h1>Game Library</h1>
           <p>Browse your stored Steam games and recorded playtime.</p>
         </div>
@@ -192,10 +191,6 @@ export function LibraryPage() {
             )
           )}
         </section>
-        <footer className="discovery-footer">
-          <span>GameRec</span>
-          <span>Find something worth playing.</span>
-        </footer>
       </div>
     </>
   )

@@ -15,13 +15,19 @@ from gamerec.db import get_db
 from gamerec.integrations.qdrant import get_qdrant_client
 from gamerec.schemas.search import SearchGameResponse, SearchGamesResponse
 from gamerec.schemas.title_suggestions import TitleSuggestionsResponse
+from gamerec.services.discover_tags import detect_tag_intent
 from gamerec.services.hybrid_search import hybrid_search_games
 from gamerec.services.query_embedding_client import (
     EmbeddingServiceUnavailable,
     get_query_embedding,
 )
 from gamerec.services.search_filters import SearchFilters
-from gamerec.services.search_query import prepare_search_query
+from gamerec.services.search_query import (
+    has_exact_search_title,
+    has_query_operators,
+    prepare_search_query,
+    review_search_topic,
+)
 from gamerec.services.title_suggestions import get_title_suggestions
 
 router = APIRouter(prefix="/search", tags=["search"])
@@ -70,7 +76,20 @@ async def search_games(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     try:
-        embedding_query = await prepare_search_query(db, clean_query)
+        review_topic = review_search_topic(clean_query)
+        topic = review_topic or clean_query
+        tag_intent = detect_tag_intent(
+            topic, allow_cooperative_only=review_topic is not None
+        )
+        exact_title = (tag_intent is not None or review_topic is not None) and (
+            await has_exact_search_title(db, clean_query)
+        )
+        if exact_title:
+            tag_intent = None
+            review_topic = None
+            embedding_query = clean_query
+        else:
+            embedding_query = await prepare_search_query(db, topic)
         embedding = (
             Document(
                 text=embedding_query, model="sentence-transformers/all-minilm-l6-v2"
@@ -81,7 +100,18 @@ async def search_games(
         client = get_qdrant_client()
         try:
             result = await hybrid_search_games(
-                db, client, embedding, top_k=limit, filters=filters
+                db,
+                client,
+                embedding,
+                top_k=limit,
+                filters=filters,
+                tag_intent=tag_intent,
+                prefer_review_quality=review_topic is not None,
+                descriptive_query=(
+                    None
+                    if exact_title or has_query_operators(clean_query)
+                    else clean_query
+                ),
             )
         finally:
             await client.close()

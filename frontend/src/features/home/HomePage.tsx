@@ -27,7 +27,6 @@ export function HomePage() {
     <>
       <div className="discovery-content home-content">
         <div className="page-heading home-welcome">
-          <span className="small-label">Home</span>
           <h1>Welcome back</h1>
           <p>Your games, and what to play next.</p>
         </div>
@@ -129,7 +128,6 @@ export function HomePage() {
             <RecommendationGameGrid key={steamId} steamId={steamId} games={preview} />
           )}
         </section>
-        <footer className="discovery-footer"><span>GameRec</span><span>Find something worth playing.</span></footer>
       </div>
     </>
   )

@@ -171,7 +171,6 @@ function GameDetailsContent({ appId }: { appId: number }) {
             <section className="game-details-hero" aria-labelledby="game-title">
               <Artwork key={appId} appId={appId} name={title} />
               <div className="game-details-intro">
-                <span className="small-label">Steam catalogue / {appId}</span>
                 <h1 id="game-title" ref={heading} tabIndex={-1}>{title}</h1>
                 {data.genres.length > 0 && <ul className="game-details-genres" aria-label="Genres">
                   {data.genres.map((genre) => <li key={genre}>{genre}</li>)}
@@ -210,7 +209,6 @@ function GameDetailsContent({ appId }: { appId: number }) {
               </dl>
             </section>}
             <PersonalGameContext appId={appId} title={title} />
-            <footer className="discovery-footer"><span>GameRec</span><span>Find something worth playing.</span></footer>
           </>
         )}
     </div>

@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from gamerec.services import hybrid_search
+from gamerec.services.discover_tags import detect_tag_intent
 from gamerec.services.hybrid_user_recommendation import (
     calculate_review_quality,
 )
@@ -86,6 +87,146 @@ async def test_empty_pool_does_not_query_postgres(fake_db, qdrant_search):
     assert result.ranked == []
     assert result.eligible_count == 0
     fake_db.execute.assert_not_awaited()
+
+
+async def test_tag_candidates_recover_games_outside_vector_pool_and_respect_filters(
+    fake_db, qdrant_search
+):
+    qdrant_search.return_value = [candidate(1, 0.95, "Story in the title")]
+    witcher = metadata_row(292030, 90000, 88000)
+    witcher.genres = ["RPG"]
+    spider_man = metadata_row(1817070, 0, 0)
+    spider_man.total_reviews = None
+    fake_db.execute.side_effect = [
+        SimpleNamespace(
+            fetchall=lambda: [metadata_row(1, 50000, 48000), witcher, spider_man]
+        ),
+        SimpleNamespace(scalar_one=lambda: 100000),
+    ]
+
+    result = await hybrid_search.hybrid_search_games(
+        fake_db,
+        object(),
+        [0.0] * 384,
+        tag_intent=detect_tag_intent("story-rich RPG with choices"),
+        filters=hybrid_search.SearchFilters(
+            genres=["RPG", "Action"], min_reviews=50000
+        ),
+    )
+
+    assert [game.steam_app_id for game in result.ranked] == [292030, 1817070]
+    assert result.ranked[0].matched_tags == ("Story Rich", "Choices Matter")
+    assert result.ranked[1].matched_tags == ("Story Rich",)
+    assert result.ranked[0].similarity_score == 0
+    assert 1174180 in result.missing_metadata_ids
+    assert qdrant_search.await_count == 1
+    assert fake_db.execute.await_count == 2
+
+
+@pytest.mark.parametrize(
+    "query", ["competitive shooter", "competitive FPS", "PvP shooters"]
+)
+async def test_competitive_shooters_use_verified_multiplayer_evidence(
+    fake_db, qdrant_search, query
+):
+    qdrant_search.return_value = [candidate(550, 0.99, "Left 4 Dead 2")]
+    fake_db.execute.side_effect = [
+        SimpleNamespace(
+            fetchall=lambda: [
+                metadata_row(550, 700000, 660000),
+                metadata_row(730, 4000000, 3500000),
+                metadata_row(1172470, 1000000, 750000),
+            ]
+        ),
+        SimpleNamespace(scalar_one=lambda: 4000000),
+    ]
+
+    result = await hybrid_search.hybrid_search_games(
+        fake_db, object(), [0.0] * 384, tag_intent=detect_tag_intent(query)
+    )
+
+    assert [game.steam_app_id for game in result.ranked] == [730, 1172470, 550]
+    assert "Competitive" in result.ranked[0].matched_tags
+    assert "PvP" in result.ranked[1].matched_tags
+    assert "Competitive" not in result.ranked[1].matched_tags
+    assert result.ranked[2].matched_tags == ()
+    assert qdrant_search.await_count == 1
+
+
+@pytest.mark.parametrize("tagged", [False, True])
+@pytest.mark.parametrize("explicit", [False, True])
+async def test_review_preference_promotes_established_positive_matches(
+    fake_db, qdrant_search, tagged, explicit
+):
+    qdrant_search.return_value = [
+        candidate(730, 0.81),
+        candidate(2073850, 0.8),
+        candidate(578080, 0.84),
+        candidate(999, 0.1),
+    ]
+    rows = [
+        metadata_row(730, 100000, 94000),
+        metadata_row(2073850, 2000, 1960),
+        metadata_row(578080, 9000000, 4950000),
+        metadata_row(999, 10000000, 9990000),
+    ]
+    fake_db.execute.side_effect = [
+        SimpleNamespace(fetchall=lambda: rows),
+        SimpleNamespace(scalar_one=lambda: 10000000),
+    ]
+    intent = detect_tag_intent("competitive shooter") if tagged else None
+
+    preferred = await hybrid_search.hybrid_search_games(
+        fake_db,
+        object(),
+        [0.0] * 384,
+        tag_intent=intent,
+        prefer_review_quality=explicit,
+        descriptive_query="competitive shooter",
+    )
+
+    assert preferred.ranked[0].steam_app_id == 730
+    assert preferred.ranked[-1].steam_app_id == 999
+
+
+async def test_matching_vector_title_keeps_the_existing_ranking(fake_db, qdrant_search):
+    qdrant_search.return_value = [candidate(1, 0.85, "Exact Game"), candidate(2, 0.8)]
+    fake_db.execute.side_effect = [
+        SimpleNamespace(
+            fetchall=lambda: [
+                metadata_row(1, 4000, 2800),
+                metadata_row(2, 100000, 99000),
+            ]
+        ),
+        SimpleNamespace(scalar_one=lambda: 100000),
+    ] * 2
+
+    baseline = await hybrid_search.hybrid_search_games(fake_db, object(), [0.0] * 384)
+    exact = await hybrid_search.hybrid_search_games(
+        fake_db, object(), [0.0] * 384, descriptive_query="exact game"
+    )
+
+    assert exact.ranked == baseline.ranked
+
+
+async def test_rated_coop_search_prioritises_verified_coop_without_a_tag_match(
+    fake_db, qdrant_search
+):
+    qdrant_search.return_value = [candidate(1, 0.95), candidate(2, 0.7)]
+    cooperative = metadata_row(2, 1000, 890)
+    cooperative.categories = ["Online Co-op"]
+    fake_db.execute.side_effect = [
+        SimpleNamespace(fetchall=lambda: [metadata_row(1, 1000, 950), cooperative]),
+        SimpleNamespace(scalar_one=lambda: 1000),
+    ]
+    intent = detect_tag_intent("co-op roguelikes", allow_cooperative_only=True)
+    assert intent is not None and intent.tags == ()
+
+    result = await hybrid_search.hybrid_search_games(
+        fake_db, object(), [0.0] * 384, tag_intent=intent, prefer_review_quality=True
+    )
+
+    assert [game.steam_app_id for game in result.ranked] == [2, 1]
 
 
 async def test_missing_metadata_and_review_filter_are_distinct(fake_db, qdrant_search):

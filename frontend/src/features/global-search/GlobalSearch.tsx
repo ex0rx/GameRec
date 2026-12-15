@@ -133,8 +133,7 @@ export function GlobalSearch() {
       <div className="global-search-field">
         <Search size={16} aria-hidden="true" />
         <input ref={input} type="search" role="combobox" aria-label="Global game search"
-          placeholder={discoverSearchEnabled
-            ? 'Search games or describe what you want to play…' : 'Search by game title…'}
+          placeholder="Find a game by title"
           aria-autocomplete="list" aria-expanded={open} aria-controls={open ? listId : undefined}
           aria-activedescendant={highlighted ? `${listId}-${highlighted.steam_app_id}` : undefined}
           aria-describedby={open ? hintId : undefined}

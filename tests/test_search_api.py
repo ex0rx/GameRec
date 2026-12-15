@@ -78,6 +78,9 @@ async def test_success_response_schema_and_trimmed_query(client, services, fake_
         [0.0] * 384,
         top_k=20,
         filters=SearchFilters(),
+        tag_intent=None,
+        prefer_review_quality=False,
+        descriptive_query="survival crafting",
     )
     qdrant.close.assert_awaited_once_with()
 
@@ -101,6 +104,9 @@ async def test_cloud_inference_uses_the_existing_ranking_path(
         ),
         top_k=20,
         filters=SearchFilters(),
+        tag_intent=None,
+        prefer_review_quality=False,
+        descriptive_query="survival crafting",
     )
     qdrant.close.assert_awaited_once_with()
 
@@ -133,6 +139,9 @@ async def test_structured_filters_are_forwarded(client, services, fake_db):
             release_year_to=2025,
             min_reviews=500,
         ),
+        tag_intent=None,
+        prefer_review_quality=False,
+        descriptive_query="survival crafting",
     )
 
 
@@ -155,7 +164,14 @@ async def test_individual_filters_are_forwarded(
     response = await client.get("/search/games", params={"query": "games", **params})
     assert response.status_code == 200
     ranking.assert_awaited_once_with(
-        fake_db, qdrant, [0.0] * 384, top_k=20, filters=filters
+        fake_db,
+        qdrant,
+        [0.0] * 384,
+        top_k=20,
+        filters=filters,
+        tag_intent=None,
+        prefer_review_quality=False,
+        descriptive_query="games",
     )
 
 
@@ -189,6 +205,51 @@ async def test_empty_results_are_successful(client, services):
         "games": [],
     }
     qdrant.close.assert_awaited_once_with()
+
+
+@pytest.mark.parametrize("exact_title", [False, True])
+async def test_explicit_review_preference_preserves_topic_and_exact_titles(
+    client, services, fake_db, exact_title
+):
+    embedding, ranking, _ = services
+    fake_db.scalar.return_value = exact_title
+    query = "highly rated story rich games"
+
+    response = await client.get(
+        "/search/games", params={"query": query, "min_reviews": 500}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["query"] == query
+    embedding.assert_awaited_once_with(query if exact_title else "story rich games")
+    assert ranking.await_args.kwargs["prefer_review_quality"] is not exact_title
+    assert ranking.await_args.kwargs["descriptive_query"] == (
+        None if exact_title else query
+    )
+    assert ranking.await_args.kwargs["filters"] == SearchFilters(min_reviews=500)
+
+
+@pytest.mark.parametrize("exact_title", [False, True])
+async def test_descriptive_tag_intent_is_guarded_by_exact_title_lookup(
+    client, services, fake_db, exact_title
+):
+    _, ranking, _ = services
+    fake_db.scalar.return_value = exact_title
+    if not exact_title:
+        ranking.return_value = search_result(
+            RankedSearchGame(292030, "The Witcher 3", 0, 0.8, 0.9, 0.8, ("Story Rich",))
+        )
+
+    response = await client.get("/search/games", params={"query": "story rich games"})
+
+    assert response.status_code == 200
+    intent = ranking.await_args.kwargs["tag_intent"]
+    if exact_title:
+        assert intent is None
+        assert "matched_tags" not in response.json()["games"][0]
+    else:
+        assert intent.tags == ("Story Rich",)
+        assert response.json()["games"][0]["matched_tags"] == ["Story Rich"]
 
 
 @pytest.mark.parametrize(

@@ -18,6 +18,9 @@ class SearchGameResponse(BaseModel):
     popularity_score: float
     review_quality: float
     hybrid_score: float
+    matched_tags: list[str] = Field(
+        default_factory=list, exclude_if=lambda tags: not tags
+    )
 
 
 class SearchGamesResponse(BaseModel):

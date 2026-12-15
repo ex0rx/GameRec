@@ -6,10 +6,11 @@ import { GameCard } from '../../components/GameCard'
 import { RecommendationExplanationDrawer } from './RecommendationExplanationDrawer'
 
 export function RecommendationGameGrid({
-  steamId, games,
+  steamId, games, showPreviewFacts = false,
 }: {
   steamId: string
   games: RecommendedGame[]
+  showPreviewFacts?: boolean
 }) {
   const [selection, setSelection] = useState<{
     game: RecommendedGame
@@ -28,6 +29,7 @@ export function RecommendationGameGrid({
               key={game.steam_app_id}
               game={game}
               position={index + 1}
+              showPreviewFacts={showPreviewFacts && index < 3}
               onExplain={(trigger) => setSelection({ game, trigger, explainImmediately: true, open: true })}
             />
           ))}

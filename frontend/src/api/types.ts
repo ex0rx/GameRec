@@ -41,6 +41,7 @@ export interface SearchGame {
   popularity_score: number
   review_quality: number
   hybrid_score: number
+  matched_tags?: string[]
 }
 
 export interface SearchGamesResponse {

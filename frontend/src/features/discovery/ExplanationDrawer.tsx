@@ -63,14 +63,12 @@ export function ExplanationDrawer({ game, query, explainImmediately, trigger, on
           }}
         >
           <div className="drawer-top">
-            <span className="small-label">A closer look</span>
             <Dialog.Close className="icon-button" aria-label="Close game details">
               <X size={20} aria-hidden="true" />
             </Dialog.Close>
           </div>
           <Artwork appId={game.steam_app_id} name={game.name} />
           <div className="drawer-body">
-            <span className="small-label">Steam catalogue / {game.steam_app_id}</span>
             <Dialog.Title>{game.name}</Dialog.Title>
             <Dialog.Description className="drawer-description">
               Explore this result in the context of your search.

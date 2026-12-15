@@ -25,7 +25,7 @@
   flex-shrink: 0;
 }
 .account-action {
-  min-height: 32px;
+  min-height: 44px;
 }
 .account-message,
 .account-error {
@@ -75,14 +75,8 @@
     gap: 2px;
     text-align: right;
   }
-  .account-action {
-    min-height: 36px;
-  }
   .primary-nav {
     grid-column: 1 / -1;
-  }
-  .account-sign-in {
-    min-height: 36px;
   }
   .auth-state {
     padding: 32px 20px;
@@ -90,16 +84,13 @@
 }
 @media (max-width: 560px) {
   .account-control {
-    max-width: 150px;
-  }
-  .account-status {
-    font-size: 11px;
+    max-width: 160px;
   }
   .account-status svg {
     display: none;
   }
   .account-sign-in {
-    padding-inline: 8px;
-    font-size: 11px;
+    padding-inline: 10px;
+    white-space: nowrap;
   }
 }

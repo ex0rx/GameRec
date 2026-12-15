@@ -97,6 +97,20 @@ test('Enter submits search, preserves ordering and displays no fabricated rating
   ).toBeVisible()
 })
 
+test('Discover cards show only the Steam tags supplied for each result', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 840 })
+  await page.route('**/api/search/games?**', (route) => route.fulfill({ json: {
+    query: 'story rich games', total: 2, limit: 20,
+    games: [{ ...games[0], matched_tags: ['Story Rich', 'Choices Matter'] }, games[1]],
+  } }))
+  await page.goto('/discover?query=story+rich+games')
+  const cards = page.getByRole('article')
+  await expect(cards).toHaveCount(2)
+  await expect(cards.first().getByText(/Story Rich · Choices Matter/)).toBeVisible()
+  await expect(cards.nth(1).getByText(/Story Rich|Choices Matter/)).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
+
 test('filters use repeated labels, inclusive years and explicit limit', async ({ page }) => {
   await page.goto('/discover')
   await page.getByLabel('What would you like to play?').fill('a game for friends')
@@ -116,7 +130,7 @@ test('filters use repeated labels, inclusive years and explicit limit', async ({
   expect(params.get('release_year_to')).toBe('2025')
   expect(params.get('min_reviews')).toBe('500')
   expect(params.get('limit')).toBe('50')
-  await expect(page.getByText(/at least 100 reviews/)).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Applied filters' })).toContainText('500 or more reviews')
 })
 
 test('URL restoration, reload and history preserve submitted search', async ({ page }) => {
@@ -147,6 +161,8 @@ test('invalid queries and inverted years never call the API', async ({ page }) =
   await page.getByLabel('Released through').fill('2020')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('earliest release year')
+  await expect(page.getByLabel('Released through')).toBeFocused()
+  await expect(page.getByLabel('Released through')).toHaveAttribute('aria-invalid', 'true')
   await page.goto(`/discover?query=${'x'.repeat(501)}`)
   await expect(page.getByRole('alert')).toContainText('500 characters')
   expect(calls).toBe(0)
@@ -156,9 +172,15 @@ test('empty results have a useful state', async ({ page }) => {
   await page.route('**/api/search/games?**', (route) =>
     route.fulfill({ json: { query: 'nothing', total: 0, limit: 20, games: [] } }),
   )
-  await page.goto('/discover?query=nothing')
+  await page.goto('/discover?query=nothing&genres=RPG&limit=50')
   await expect(page.getByRole('heading', { name: 'No games found for this search' })).toBeVisible()
   await expect(page.getByText('0 games returned')).toBeVisible()
+  const retry = page.waitForRequest('**/api/search/games?**')
+  await page.getByRole('button', { name: 'Clear filters and retry' }).click()
+  const params = new URL((await retry).url()).searchParams
+  expect(params.get('query')).toBe('nothing')
+  expect(params.get('limit')).toBe('50')
+  expect(params.has('genres')).toBe(false)
 })
 
 for (const status of [422, 503]) {

@@ -9,9 +9,10 @@ import { SavedStatusFailure } from '../saved-games/SaveGameControl'
 import { SavedStatusScope } from '../saved-games/SavedStatusScope'
 import { GameCard } from '../../components/GameCard'
 import { ExplanationDrawer } from './ExplanationDrawer'
-import { readSearchState, searchParams, validateSearch } from './searchState'
+import { clearSearchFilters, describeSearchFilters, readSearchState, searchParams, validateSearch } from './searchState'
 import type { SearchState } from './searchState'
 import { discoverSearchEnabled } from './discoverSearchEnabled'
+import './discovery.css'
 
 interface Selection {
   game: SearchGame
@@ -24,7 +25,7 @@ export function DiscoveryPage() {
   if (discoverSearchEnabled) return <DiscoverySearch />
 
   return (
-    <div className="discovery-content">
+    <div className="discovery-content discover-page">
       <div className="page-heading">
         <h1>Discover</h1>
         <p>Natural-language search is paused. You can still search by game title above.</p>
@@ -39,6 +40,7 @@ function DiscoverySearch() {
   const submitted = params.has('query')
   const validation = submitted ? validateSearch(state) : null
   const requestParams = searchParams(state)
+  const appliedFilters = Array.from(new Set(describeSearchFilters(state)))
   const [selection, setSelection] = useState<Selection | null>(null)
   const results = useQuery({
     queryKey: ['search', requestParams.toString()],
@@ -58,14 +60,14 @@ function DiscoverySearch() {
 
   const activeSelection =
     selection?.query === state.query.trim() && !results.isFetching ? selection : null
+  const clearAppliedFilters = appliedFilters.length ? () => submit(clearSearchFilters(state)) : undefined
 
   return (
     <>
-      <div className={`discovery-content${submitted ? ' has-search' : ''}`}>
+      <div className={`discovery-content discover-page${submitted ? ' has-search' : ''}`}>
         <div className="page-heading">
-          <span className="small-label">Discover</span>
           <h1>Search games.</h1>
-          <p>Less scrolling. More of what you’re looking for.</p>
+          {!submitted && <p>Explore the Steam catalogue in your own words.</p>}
         </div>
         <SearchForm
           key={params.toString()}
@@ -90,8 +92,19 @@ function DiscoverySearch() {
                   </span>
                 )}
               </div>
-              <span>Ordered for your search</span>
             </div>
+            {appliedFilters.length > 0 && (
+              <div className="applied-filters">
+                <ul aria-label="Applied filters">
+                  {appliedFilters.map((filter) => <li key={filter}>{filter}</li>)}
+                </ul>
+                {results.data?.games.length !== 0 && (
+                  <button className="text-button" type="button" onClick={clearAppliedFilters}>
+                    Clear filters and search again
+                  </button>
+                )}
+              </div>
+            )}
             {results.isFetching || results.isPending ? (
               <ResultSkeleton />
             ) : results.isError ? (
@@ -102,7 +115,7 @@ function DiscoverySearch() {
                 }}
               />
             ) : results.data && results.data.games.length === 0 ? (
-              <EmptyState />
+              <EmptyState onClearFilters={clearAppliedFilters} />
             ) : (
               results.data && (
                 <SavedStatusScope gameIds={results.data.games.map((game) => game.steam_app_id)}>
@@ -113,6 +126,8 @@ function DiscoverySearch() {
                         key={game.steam_app_id}
                         game={game}
                         position={index + 1}
+                        matchedTags={game.matched_tags}
+                        showPreviewFacts={index < 3}
                         onExplain={(trigger) =>
                           setSelection({
                             game,
@@ -133,10 +148,6 @@ function DiscoverySearch() {
             )}
           </section>
         )}
-        <footer className="discovery-footer">
-          <span>GameRec</span>
-          <span>Find something worth playing.</span>
-        </footer>
       </div>
       {activeSelection && (
         <ExplanationDrawer

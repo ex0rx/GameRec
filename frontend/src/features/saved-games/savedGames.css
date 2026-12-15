@@ -32,48 +32,6 @@
   justify-content: center;
 }
 
-.game-title-row .saved-game-control {
-  display: contents;
-}
-
-.game-title-row .button.saved-game-button {
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  background: var(--color-canvas);
-  color: var(--color-ink);
-}
-
-.game-title-row .saved-game-button[aria-pressed='true'],
-.game-title-row .saved-game-button:hover:not(:disabled) {
-  background: var(--color-ink);
-  color: var(--color-canvas);
-}
-
-.game-title-row .saved-game-button:focus-visible {
-  outline-color: currentColor;
-  outline-offset: -4px;
-}
-
-.game-title-row .saved-game-button:disabled {
-  opacity: 1;
-  color: var(--color-muted);
-}
-
-.game-title-row .saved-game-button svg {
-  width: 20px;
-  height: 20px;
-}
-
-.game-title-row .saved-game-feedback {
-  grid-column: 2 / -1;
-}
-
-.game-title-row .saved-game-label {
-  display: none;
-}
-
 .game-details-actions {
   display: flex;
   flex-wrap: wrap;

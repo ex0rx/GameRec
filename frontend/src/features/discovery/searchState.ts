@@ -12,19 +12,46 @@ export const examples = [
   {
     title: 'A world to get lost in',
     query: 'Open-world RPG with deep character progression and a strong story',
-    label: 'Exploration · story · progression',
+    artwork: { appId: 292030, name: 'The Witcher 3: Wild Hunt' },
+    summary: 'Story-rich open worlds',
   },
   {
     title: 'Better with a friend',
     query: 'Cooperative survival crafting game with challenging bosses',
-    label: 'Co-op · crafting · a challenge',
+    artwork: { appId: 892970, name: 'Valheim' },
+    summary: 'Co-op survival and crafting',
   },
   {
     title: 'Straight into the action',
     query: 'Fast-paced first-person shooter with intense combat',
-    label: 'First-person · fast-paced · combat',
+    artwork: { appId: 1237970, name: 'Titanfall 2' },
+    summary: 'Fast-paced first-person shooters',
   },
 ]
+
+// Common labels present in the Steam metadata audit. Custom labels still work.
+export const genreSuggestions = ['Action', 'Adventure', 'RPG', 'Simulation', 'Strategy']
+export const categorySuggestions = ['Single-player', 'Online Co-op', 'Online PvP']
+
+export function splitSearchTerms(value: string) {
+  return value.split(',').map((term) => term.trim()).filter(Boolean)
+}
+
+export function clearSearchFilters(state: SearchState): SearchState {
+  return { ...state, genres: '', categories: '', release_year_from: '', release_year_to: '', min_reviews: '' }
+}
+
+export function describeSearchFilters(state: SearchState) {
+  const { release_year_from: from, release_year_to: through, min_reviews: minimumReviews } = state
+  const years = from && through ? `Released ${from}–${through}` : from ? `Released from ${from}` : through ? `Released through ${through}` : ''
+
+  return [
+    ...splitSearchTerms(state.genres),
+    ...splitSearchTerms(state.categories),
+    years,
+    minimumReviews && `${minimumReviews} or more reviews`,
+  ].filter(Boolean)
+}
 
 export function readSearchState(params: URLSearchParams): SearchState {
   return {
@@ -41,10 +68,7 @@ export function readSearchState(params: URLSearchParams): SearchState {
 export function searchParams(state: SearchState): URLSearchParams {
   const params = new URLSearchParams({ query: state.query.trim(), limit: state.limit })
   for (const key of ['genres', 'categories'] as const) {
-    for (const label of state[key]
-      .split(',')
-      .map((value) => value.trim())
-      .filter(Boolean)) {
+    for (const label of splitSearchTerms(state[key])) {
       params.append(key, label)
     }
   }
@@ -54,14 +78,19 @@ export function searchParams(state: SearchState): URLSearchParams {
   return params
 }
 
-export function validateSearch(state: SearchState): string | null {
-  if (!state.query.trim()) return 'Describe what you would like to play.'
-  if (state.query.trim().length > 500) return 'Keep your search to 500 characters or fewer.'
-  if (!['20', '50', '100'].includes(state.limit)) return 'Choose 20, 50 or 100 results.'
+export interface SearchError {
+  field: keyof SearchState
+  message: string
+}
+
+export function validateSearch(state: SearchState): SearchError | null {
+  if (!state.query.trim()) return { field: 'query', message: 'Describe what you would like to play.' }
+  if (state.query.trim().length > 500) return { field: 'query', message: 'Keep your search to 500 characters or fewer.' }
+  if (!['20', '50', '100'].includes(state.limit)) return { field: 'limit', message: 'Choose 20, 50 or 100 results.' }
   for (const key of ['release_year_from', 'release_year_to'] as const) {
     const value = state[key]
     if (value && (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > 9999)) {
-      return 'Release years must be whole numbers between 1 and 9999.'
+      return { field: key, message: 'Release years must be whole numbers between 1 and 9999.' }
     }
   }
   if (
@@ -69,13 +98,13 @@ export function validateSearch(state: SearchState): string | null {
     state.release_year_to &&
     Number(state.release_year_from) > Number(state.release_year_to)
   ) {
-    return 'The earliest release year must not be later than the latest year.'
+    return { field: 'release_year_to', message: 'The earliest release year must not be later than the latest year.' }
   }
   if (
     state.min_reviews &&
     (!/^\d+$/.test(state.min_reviews) || !Number.isSafeInteger(Number(state.min_reviews)))
   ) {
-    return 'Minimum reviews must be a non-negative whole number.'
+    return { field: 'min_reviews', message: 'Minimum reviews must be a non-negative whole number.' }
   }
   return null
 }

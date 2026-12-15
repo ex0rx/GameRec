@@ -110,8 +110,8 @@ test('an unowned game can be saved on Details, reflected on cards and removed fr
   const coverBox = (await cover.boundingBox())!
   const titleBox = (await title.boundingBox())!
   const bookmarkBox = (await bookmark.boundingBox())!
-  expect(bookmarkBox.y).toBeGreaterThan(coverBox.y + coverBox.height)
-  expect(bookmarkBox.y + bookmarkBox.height / 2).toBeCloseTo(titleBox.y + titleBox.height / 2, 0)
+  expect(bookmarkBox.y).toBeGreaterThan(titleBox.y + titleBox.height)
+  expect(bookmarkBox.height).toBeGreaterThanOrEqual(44)
   expect(bookmarkBox.x + bookmarkBox.width).toBeCloseTo(coverBox.x + coverBox.width, 0)
   await bookmark.click()
   await expect(unsave(page, 'Quiet expedition')).toHaveAttribute('aria-pressed', 'true')

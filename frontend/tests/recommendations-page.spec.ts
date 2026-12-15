@@ -48,6 +48,35 @@ test('manual identity controls are absent in the signed-in recommendation journe
   await expect(page.getByRole('button', { name: 'Load recommendations' })).toHaveCount(0)
 })
 
+test('previews real facts for at most the first three matches and offers one detail link per card', async ({ page }) => {
+  const suggestions = Array.from({ length: 5 }, (_, index) => ({
+    ...game, steam_app_id: game.steam_app_id + index, name: `Suggestion ${index + 1}`,
+  }))
+  const requestedIds: number[] = []
+  await page.route('**/api/recommendations', (route) =>
+    route.fulfill({ json: { total: suggestions.length, limit: 20, games: suggestions } }),
+  )
+  await page.route(/\/api\/games\/[0-9]+$/, (route) => {
+    const id = Number(new URL(route.request().url()).pathname.split('/').at(-1))
+    requestedIds.push(id)
+    return id === suggestions[1].steam_app_id
+      ? route.fulfill({ status: 404, json: {} })
+      : route.fallback()
+  })
+  await page.goto('/recommendations')
+  const cards = page.getByRole('article')
+  await expect(cards).toHaveCount(5)
+  await expect.poll(() => requestedIds.toSorted()).toEqual(
+    suggestions.slice(0, 3).map((entry) => entry.steam_app_id),
+  )
+  await expect(cards.nth(0).getByText('Adventure · Co-op')).toBeVisible()
+  await expect(cards.nth(2).getByText('Adventure · Co-op')).toBeVisible()
+  await expect(cards.nth(1).locator('.catalogue-card-facts')).toHaveCount(0)
+  await expect(cards.nth(3).locator('.catalogue-card-facts')).toHaveCount(0)
+  await expect(cards.first().locator('a[href="/games/20"]')).toHaveCount(1)
+  await expect(cards.first().getByRole('link', { name: 'View Suggestion 1 on Steam' })).toHaveText('Steam')
+})
+
 test('valid string ID renders server order and sparse metadata without automatic explanations', async ({
   page,
 }) => {
@@ -225,7 +254,7 @@ for (const width of [320, 390, 768, 1440]) {
     ).toBe(true)
     await page.goBack()
     await page.getByRole('link', { name: 'Discover', exact: true }).click()
-    await page.getByRole('link', { name: 'Recommendations', exact: true }).click()
+    await page.getByRole('link', { name: width <= 560 ? 'For you' : 'Recommendations', exact: true }).click()
     await expect(page.getByRole('article')).toHaveCount(3)
   })
 }

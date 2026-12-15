@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Bookmark, Compass, House, Library, ListFilter, MoveUpRight } from 'lucide-react'
+import { Bookmark, Compass, House, Library, ListFilter, MoveUpRight } from 'lucide-react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { DiscoveryPage } from '../features/discovery/DiscoveryPage'
 import { discoverSearchEnabled } from '../features/discovery/discoverSearchEnabled'
@@ -44,12 +44,9 @@ export function App() {
           <span className="brand-mark" aria-hidden="true">
             g<span>.</span>
           </span>
-          <span>
-            GameRec<span className="brand-caption">A different way to find games</span>
-          </span>
+          <span>GameRec</span>
         </Link>
         <AccountControl />
-        <div className="nav-label">Your next session</div>
         <nav aria-label="Primary navigation" className="primary-nav">
           <NavLink to="/" end>
             <House size={18} aria-hidden="true" /> Home
@@ -60,22 +57,19 @@ export function App() {
             </NavLink>
           )}
           <NavLink to="/recommendations">
-            <ListFilter size={18} aria-hidden="true" /> Recommendations
+            <ListFilter size={18} aria-hidden="true" />
+            <span className="nav-full-label">Recommendations</span>
+            <span className="nav-short-label">For you</span>
           </NavLink>
           <NavLink to="/library">
             <Library size={18} aria-hidden="true" /> Library
           </NavLink>
-          <NavLink to="/saved-games">
-            <Bookmark size={18} aria-hidden="true" /> Saved Games
+          <NavLink to="/saved-games" aria-label="Saved Games">
+            <Bookmark size={18} aria-hidden="true" />
+            <span className="nav-full-label">Saved Games</span>
+            <span className="nav-short-label" aria-hidden="true">Saved</span>
           </NavLink>
         </nav>
-        <div className="sidebar-note">
-          <span className="small-label">Built around your taste</span>
-          <p>Start with what you want to play. Find something worth your time.</p>
-          <a href="https://store.steampowered.com/" target="_blank" rel="noreferrer">
-            Browse Steam <ArrowUpRight size={14} aria-hidden="true" />
-          </a>
-        </div>
       </aside>
       <main id="main" className="main-content" tabIndex={-1}>
         <ShellHeader />
@@ -94,7 +88,6 @@ export function App() {
             path="*"
             element={
               <section className="not-found">
-                <span className="small-label">404</span>
                 <h1>Page not found</h1>
                 <Link to="/discover">
                   Back to Discover <MoveUpRight size={16} aria-hidden="true" />

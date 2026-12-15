@@ -2,7 +2,30 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from gamerec.services.search_query import expand_search_terms, prepare_search_query
+from gamerec.services.search_query import (
+    expand_search_terms,
+    prepare_search_query,
+    review_search_topic,
+)
+
+
+@pytest.mark.parametrize(
+    ("query", "topic"),
+    [
+        ("highly rated co-op roguelikes", "co-op roguelikes"),
+        ("highly reviewed story rich games", "story rich games"),
+        ("highly rated and highly reviewed RPGs", "RPGs"),
+        ("well-reviewed competitive shooters", "competitive shooters"),
+        ("farming sims with very positive reviews", "farming sims"),
+        ('"Highly Rated"', None),
+        ("not highly rated games", None),
+        ("highly rated games or new releases", None),
+        ("good co-op games", None),
+        ("highly rated", None),
+    ],
+)
+def test_only_explicit_review_qualifiers_change_the_topic(query, topic):
+    assert review_search_topic(query) == topic
 
 
 @pytest.mark.parametrize(

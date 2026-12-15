@@ -37,14 +37,12 @@ export function GameDetailsDrawer({
           }}
         >
           <div className="drawer-top">
-            <span className="small-label">A closer look</span>
             <Dialog.Close className="icon-button" aria-label="Close game details">
               <X size={20} aria-hidden="true" />
             </Dialog.Close>
           </div>
           <Artwork appId={game.steam_app_id} name={title} />
           <div className="drawer-body">
-            <span className="small-label">Steam catalogue / {game.steam_app_id}</span>
             <Dialog.Title>{title}</Dialog.Title>
             <Dialog.Description className="drawer-description">{description}</Dialog.Description>
             <a

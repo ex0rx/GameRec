@@ -11,7 +11,7 @@ export function AccountControl() {
   const logout = useLogout()
   const navigate = useNavigate()
   const signingOut = useIsMutating({ mutationKey: ['auth-logout'] }) > 0
-  const checking = currentUser.isPending || currentUser.isFetching
+  const checking = currentUser.isPending || (currentUser.isFetching && currentUser.data === undefined)
 
   return (
     <div className="account-control" aria-label="Steam account">

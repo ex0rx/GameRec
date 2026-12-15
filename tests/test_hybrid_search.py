@@ -229,6 +229,61 @@ async def test_rated_coop_search_prioritises_verified_coop_without_a_tag_match(
     assert [game.steam_app_id for game in result.ranked] == [2, 1]
 
 
+@pytest.mark.parametrize(
+    ("query", "is_rpg"),
+    [
+        ("Open-world RPG with deep character progression and a strong story", True),
+        ("open-world games with build variety and a good narrative", False),
+        ("story-driven open world role-playing games with skill trees", True),
+        ("a good story and character builds in a huge world", False),
+    ],
+)
+async def test_composed_discover_query_recognises_independent_features(query, is_rpg):
+    intent = detect_tag_intent(query)
+
+    assert intent is not None and intent.combines_world_features
+    assert set(intent.tags) == {"Story Rich", "Open World", "Character Progression"}
+    assert ("RPG" in intent.genres) is is_rpg
+
+
+async def test_composed_matches_recover_games_and_keep_relevant_semantic_results(
+    fake_db, qdrant_search
+):
+    qdrant_search.return_value = [
+        candidate(1174180, 0.25, "Red Dead Redemption 2"),
+        candidate(999, 0.98, "Strong description with sparse Store tags"),
+    ]
+    sparse_game = metadata_row(999, 7000, 6300)
+    sparse_game.genres = ["RPG"]
+    rows = [
+        sparse_game,
+        metadata_row(292030, 820000, 785000),
+        metadata_row(1091500, 900000, 800000),
+        metadata_row(1174180, 850000, 790000),
+    ]
+    fake_db.execute.side_effect = [
+        SimpleNamespace(fetchall=lambda: rows),
+        SimpleNamespace(scalar_one=lambda: 1000000),
+    ]
+    intent = detect_tag_intent(
+        "Open-world RPG with deep character progression and a strong story"
+    )
+
+    result = await hybrid_search.hybrid_search_games(
+        fake_db, object(), [0.0] * 384, tag_intent=intent
+    )
+
+    assert {game.steam_app_id for game in result.ranked[:2]} == {292030, 1091500}
+    assert all(
+        set(game.matched_tags)
+        == {"Story Rich", "Open World", "Character Progression", "RPG"}
+        for game in result.ranked[:2]
+    )
+    assert result.ranked[2].steam_app_id == 999
+    assert result.ranked[2].matched_tags == ("RPG",)
+    assert result.ranked[3].matched_tags == ("Story Rich", "Open World")
+
+
 async def test_missing_metadata_and_review_filter_are_distinct(fake_db, qdrant_search):
     qdrant_search.return_value = [candidate(1, 0.9), candidate(2, 0.8)]
     fake_db.execute.return_value = SimpleNamespace(

@@ -47,7 +47,7 @@ export function GameCard({ game, position, showPreviewFacts = false, matchedTags
       </GameDetailsLink>
       {!!matchedTags?.length && (
         <p className="catalogue-card-facts">
-          <span className="sr-only">Matching Steam tags </span>{matchedTags.join(' · ')}
+          <span className="sr-only">Matching game features </span>{matchedTags.join(' · ')}
         </p>
       )}
       {showPreviewFacts && <CardPreviewFacts appId={game.steam_app_id} />}

@@ -101,13 +101,13 @@ test('Discover cards show only the Steam tags supplied for each result', async (
   await page.setViewportSize({ width: 320, height: 840 })
   await page.route('**/api/search/games?**', (route) => route.fulfill({ json: {
     query: 'story rich games', total: 2, limit: 20,
-    games: [{ ...games[0], matched_tags: ['Story Rich', 'Choices Matter'] }, games[1]],
+    games: [{ ...games[0], matched_tags: ['Story Rich', 'Open World', 'Character Progression', 'RPG'] }, games[1]],
   } }))
   await page.goto('/discover?query=story+rich+games')
   const cards = page.getByRole('article')
   await expect(cards).toHaveCount(2)
-  await expect(cards.first().getByText(/Story Rich · Choices Matter/)).toBeVisible()
-  await expect(cards.nth(1).getByText(/Story Rich|Choices Matter/)).toHaveCount(0)
+  await expect(cards.first().getByText(/Matching game features Story Rich · Open World · Character Progression · RPG/)).toBeVisible()
+  await expect(cards.nth(1).getByText(/Story Rich|Character Progression/)).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })
 

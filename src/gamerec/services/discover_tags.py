@@ -23,12 +23,30 @@ def _load_games(rows: dict) -> dict[int, tuple[str, frozenset[str], frozenset[st
 
 _GAMES = _load_games(_SNAPSHOT["games"])
 _COMPETITIVE_SHOOTERS = _load_games(_SNAPSHOT["competitive_shooters"])
+_WORLD_SEARCH_GAMES = _GAMES.copy()
+for _app_id, (_name, _tags, _primary_tags) in _load_games(
+    _SNAPSHOT["world_progression_games"]
+).items():
+    _, _previous_tags, _previous_primary = _GAMES.get(
+        _app_id, (_name, frozenset(), frozenset())
+    )
+    _WORLD_SEARCH_GAMES[_app_id] = (
+        _name,
+        _tags | _previous_tags,
+        _primary_tags | _previous_primary,
+    )
 _SUPPLEMENTS = {
     int(app_id): data for app_id, data in _SNAPSHOT["metadata_supplements"].items()
 }
 
 _TAG_PATTERNS = (
-    ("Story Rich", r"story (?:rich|driven|focused)|narrative (?:rich|driven|focused)"),
+    (
+        "Story Rich",
+        (
+            r"story (?:rich|driven|focused|heavy)|narrative (?:rich|driven|focused)|"
+            r"(?:strong|good|great|compelling) (?:story|narrative)"
+        ),
+    ),
     (
         "Choices Matter",
         r"choices matter|choices (?:change|affect|shape)|with (?:meaningful |branching )?choices",
@@ -44,6 +62,13 @@ _GENRE_PATTERNS = (
     ("RPG", r"rpgs?|role playing"),
     ("Adventure", r"adventure"),
     ("Simulation", r"simulation"),
+)
+_WORLD_PATTERNS = (
+    ("Open World", r"open worlds?|(?:vast|huge|expansive) worlds?"),
+    (
+        "Character Progression",
+        r"character progression|character (?:builds?|building)|build variety|(?:skill|perk) trees?",
+    ),
 )
 _FPS_PATTERN = r"fps|first person shooters?"
 
@@ -62,6 +87,10 @@ class DiscoverTagIntent:
     genres: tuple[str, ...]
     cooperative: bool
     competitive_shooter: bool = False
+
+    @property
+    def combines_world_features(self) -> bool:
+        return "Open World" in self.tags or "Character Progression" in self.tags
 
     @property
     def context_count(self) -> int:
@@ -91,6 +120,9 @@ def detect_tag_intent(
         return None
     text = " ".join(re.sub(r"[\W_]+", " ", query.casefold()).split())
     tags = tuple(label for label, pattern in _TAG_PATTERNS if _matches(text, pattern))
+    genres = tuple(
+        label for label, pattern in _GENRE_PATTERNS if _matches(text, pattern)
+    )
     competitive_shooter = (
         _matches(text, r"competitive|ranked multiplayer|pvp|player versus player")
         and _matches(text, rf"{_FPS_PATTERN}|shooters?")
@@ -98,14 +130,18 @@ def detect_tag_intent(
     )
     if competitive_shooter:
         tags = (*tags, "Shooter", "Competitive", "PvP")
+    else:
+        world_features = tuple(
+            label for label, pattern in _WORLD_PATTERNS if _matches(text, pattern)
+        )
+        if "Story Rich" in tags or "RPG" in genres or len(world_features) > 1:
+            tags = (*tags, *world_features)
     cooperative = _matches(text, r"co op|coop|cooperative")
     if not (tags or (allow_cooperative_only and cooperative)):
         return None
     return DiscoverTagIntent(
         tags=tags,
-        genres=tuple(
-            label for label, pattern in _GENRE_PATTERNS if _matches(text, pattern)
-        ),
+        genres=genres,
         cooperative=cooperative,
         competitive_shooter=competitive_shooter,
     )
@@ -113,13 +149,20 @@ def detect_tag_intent(
 
 def tag_candidates(intent: DiscoverTagIntent) -> dict[int, DiscoverTagMatch]:
     """Select verified Steam app IDs before eligibility and ranking."""
-    wanted = set(intent.tags)
+    requested = (
+        (*intent.tags, *intent.genres)
+        if intent.combines_world_features
+        else intent.tags
+    )
+    wanted = set(requested)
     games = _COMPETITIVE_SHOOTERS if intent.competitive_shooter else _GAMES
+    if intent.combines_world_features:
+        games = _WORLD_SEARCH_GAMES
     required = wanted & {"FPS"} if intent.competitive_shooter else set()
     return {
         app_id: DiscoverTagMatch(
             name,
-            tuple(tag for tag in intent.tags if tag in tags),
+            tuple(tag for tag in requested if tag in tags),
             len(wanted & primary_tags),
         )
         for app_id, (name, tags, primary_tags) in games.items()

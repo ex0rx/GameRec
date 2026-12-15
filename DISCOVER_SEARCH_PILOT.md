@@ -71,3 +71,18 @@ Compared with the earlier quality-heavy ranking on localhost, the top 20 for `hi
 Ordinary descriptive searches now blend the combined reception-and-volume score with the existing review weights. Explicit review requests use the combined score fully. The contribution of semantic similarity and verified tags stays the same. A matching title in the candidate pool, exact titles protected from query rewriting, queries with operators, and the separate title autocomplete keep their existing behavior.
 
 In the localhost comparison, `competitive shooter` retained Counter-Strike 2 at rank 1 and moved Counter-Strike: Source from rank 4 to rank 2. Apex Legends remained in the first 20. All five leading `story rich games` results carried verified Story Rich evidence. The median review count stayed steady for both ordinary probes while their mean confidence-adjusted review quality rose. The exact `Cyberpunk 2077` query and both checked explicit review queries kept their result order. This change is active on localhost.
+
+## Descriptions that combine several features
+
+Discover recognises Open World, RPG, Story Rich, and Character Progression separately. Phrases such as `a strong story`, `a good narrative`, `build variety`, and `skill trees` share the same vocabulary. A composed query merges verified games with the normal vector candidates. The ranker gives most weight to how many requested features the game supports, then uses description similarity and review evidence. Candidates with sparse tags stay eligible, and cards display only features backed by the sources or catalogue metadata.
+
+The bounded snapshot covers 24 Steam Store pages. Open World evidence requires that tag to appear among the seven leading Store tags. Character Progression requires evidence such as skill trees, perks, or unlockable abilities in a Store description or publisher material. The first pass exposed weaker Open World tags, including on a game described by its producer in terms of distinct open areas. The second pass tightened that evidence and added publisher-confirmed progression for Horizon Forbidden West and Assassin’s Creed Valhalla. [Cyberpunk build planner](https://www.cyberpunk.net/en/news/48958/build-planner-craft-your-cyberpunk-2077-and-phantom-liberty-builds) · [The Witcher 3 skill tree](https://www.thewitcher.com/us/en/news/52041/see-whats-new-in-the-witcher-3-wild-hunt-remastered) · [Horizon skill trees](https://blog.playstation.com/?p=355446) · [Valhalla skill tree](https://www.ubisoft.com/en-us/game/assassins-creed/news/7yFgrRjUkrtrkMjuEKcsUu/which-path-is-right-for-you)
+
+| Local query | Before | After |
+| --- | --- | --- |
+| `Open-world RPG with deep character progression and a strong story` | The Witcher 3 and Cyberpunk 2077 outside top 20 | The Witcher 3 at #1 and Cyberpunk 2077 at #3 |
+| `open-world games with build variety and a good narrative` | Both outside top 20 | Both in the top three |
+| `story-driven open world role-playing games with skill trees` | The Witcher 3 at #1 and Cyberpunk 2077 at #5. Cards showed Story Rich alone. | The Witcher 3 at #1 and Cyberpunk 2077 at #3, both with all four features |
+| `a good story and character builds in a huge world` | Both outside top 20 | Both in the top three |
+
+All five leading results in each final test had evidence for every requested feature. Six of the top 20 had evidence for every feature for the original prompt. The complete results stayed identical for `story rich games`, `competitive shooter`, and `Cyberpunk 2077`. I verified all four feature labels and keyboard focus at 320, 390, and 1440 px. The backend suite passed 1,249 tests and the focused Chromium suite passed 39. The update is running on localhost.

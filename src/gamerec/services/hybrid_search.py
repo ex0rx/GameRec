@@ -184,7 +184,25 @@ async def hybrid_search_games(
                 - popularity_weight * popularity
                 - review_quality_weight * quality
             )
-        if tag_intent and has_tag_matches:
+        matched_tags = match.tags if match else ()
+        if tag_intent and tag_intent.combines_world_features:
+            support = tag_intent.support(item)
+            matched_tags += tuple(
+                label for label in support if label not in matched_tags
+            )
+            requested_facets = len(tag_intent.tags) + tag_intent.context_count
+            coverage = len(matched_tags) / requested_facets
+            prominence = match.primary_count / requested_facets if match else 0.0
+            reputation = 0.5 * (min(1.0, popularity) + quality)
+            reputation += review_blend * (review_signal - reputation)
+            # Description similarity still contributes for candidates with sparse tags.
+            score = (
+                0.61 * coverage
+                + 0.28 * max(0.0, similarity)
+                + 0.03 * prominence
+                + 0.08 * reputation
+            )
+        elif tag_intent and has_tag_matches:
             if match:
                 support = tag_intent.support(item)
                 requested_facets = tag_intent.context_count
@@ -220,7 +238,7 @@ async def hybrid_search_games(
                 popularity_score=popularity,
                 review_quality=quality,
                 hybrid_score=score,
-                matched_tags=match.tags if match else (),
+                matched_tags=matched_tags,
             )
         )
 

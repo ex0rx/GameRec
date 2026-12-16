@@ -174,7 +174,7 @@ test('mouse selection preserves duplicate title identity and click-outside does 
   await page.goBack()
   await input(page).click()
   await expect(input(page)).toHaveAttribute('aria-expanded', 'true')
-  await page.getByRole('heading', { name: 'Search games.', exact: true }).click()
+  await page.getByRole('heading', { name: 'Discover new games', exact: true }).click()
   await expect(input(page)).toHaveAttribute('aria-expanded', 'false')
 })
 

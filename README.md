@@ -12,13 +12,11 @@ Earlier phase results below are historical; ID-only live launchers are retired.
 
 ## Discovery frontend — Phase 1
 
-Natural-language Discover search is temporarily paused and its navigation link
-is hidden. Title autocomplete still opens game details, and the search API
-remains available.
-To restore Discover search or run the browser tests for its search flows, set
-`VITE_DISCOVER_SEARCH_ENABLED=true` in the repository's `.env` and run
-`docker compose --profile frontend up -d frontend`. Standalone Vite reads the
-same setting from `frontend/.env` at startup or build time.
+Discover is enabled by default, and guests and signed-in users both use the
+same natural-language search page at `/discover`. To temporarily pause the
+interface, set `VITE_DISCOVER_SEARCH_ENABLED=false` in the repository's `.env`
+and run `docker compose --profile frontend up -d frontend`. Standalone Vite
+reads the setting from `frontend/.env` at startup or build time.
 
 A React + strict TypeScript discovery interface lives in `frontend/`. Vite and
 Tailwind provide the development/build foundation, React Router keeps search
@@ -52,8 +50,9 @@ docker compose --profile frontend up -d frontend
 
 - A compact sidebar becomes a top navigation on mobile. Discover and
   Recommendations and Library are available.
-- The starting screen offers three editable examples; neither selecting an
-  example nor typing sends a request. Enter or Search submits the form.
+- The starting screen offers six editable examples, including story-rich
+  games, competitive shooters, and story-rich co-op. Enter or Search submits
+  the form.
 - Query, filters and the 20/50/100 result limit are stored in the URL. Search
   preserves the server's ordering and displays returned counts, without
   suggesting that these are all catalogue matches or offering false pagination.

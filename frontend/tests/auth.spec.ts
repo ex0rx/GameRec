@@ -41,7 +41,7 @@ test('signed-out discovery remains public and Steam sign-in is top-level navigat
   })
   await page.goto('/discover')
   await expect(signIn(page)).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Search games.', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Discover new games', exact: true })).toBeVisible()
   expect(calls).toEqual([])
   await signIn(page).click()
   await expect(page).toHaveURL('/api/auth/steam/login')

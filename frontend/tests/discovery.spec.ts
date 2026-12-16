@@ -2,6 +2,7 @@ import { mockGameDetails } from './game-details-fixtures'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { mockCurrentUser } from './auth-fixtures'
+import { USER_A } from './recommendation-fixtures'
 
 // Synthetic wire responses are limited to these isolated interaction tests.
 const games = [
@@ -65,7 +66,7 @@ test('starting screen and example selection do not call search or explanations',
   page.on('request', (request) => {
     if (new URL(request.url()).pathname.startsWith('/api/') && !request.url().includes('/auth/')) calls.push(request.url())
   })
-  await page.goto('/')
+  await page.goto('/discover')
   await expect(page).toHaveURL(/\/discover$/)
   await page.getByRole('button', { name: /A world to get lost in/ }).click()
   await expect(page.getByLabel('What would you like to play?')).toHaveValue(/Open-world RPG/)
@@ -80,6 +81,40 @@ test('starting screen and example selection do not call search or explanations',
     '/library',
   )
 })
+
+for (const session of [{ name: 'guest', steamId: null }, { name: 'Steam session', steamId: USER_A }]) {
+  test(`Discover offers the full prompt search with a ${session.name}`, async ({ page }) => {
+    await mockCurrentUser(page, session.steamId)
+    await page.goto('/discover')
+
+    await expect(page.getByRole('heading', { name: 'Discover new games' })).toBeVisible()
+    if (session.steamId) {
+      await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+    } else {
+      await expect(page.getByRole('link', { name: 'Sign in with Steam' })).toBeVisible()
+    }
+    const prompts = page.getByRole('region', { name: 'Try a search' })
+    await expect(prompts.getByRole('button')).toHaveCount(6)
+    const queryInput = page.getByLabel('What would you like to play?')
+    for (const [title, query] of [
+      ['Competitive multiplayer', 'competitive shooter'],
+      ['Share the story', 'well reviewed story-rich co-op campaign'],
+      ['Stories worth playing', 'story rich games'],
+    ]) {
+      await prompts.getByRole('button', { name: new RegExp(title) }).press('Enter')
+      await expect(queryInput).toHaveValue(query)
+      await expect(queryInput).toBeFocused()
+    }
+    await expect(page).toHaveURL(/\/discover$/)
+
+    const request = page.waitForRequest('**/api/search/games?**')
+    await queryInput.press('Enter')
+    const params = new URL((await request).url()).searchParams
+    expect(params.get('query')).toBe('story rich games')
+    expect(params.get('limit')).toBe('20')
+    await expect(page.getByRole('article')).toHaveCount(games.length)
+  })
+}
 
 test('Enter submits search, preserves ordering and displays no fabricated ratings', async ({
   page,

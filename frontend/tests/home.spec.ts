@@ -87,31 +87,43 @@ test('signed-in root shows a generic greeting, compact real summary and six orde
   await expect(page.locator('article.library-game-row')).toHaveCount(0)
 })
 
-test('signed-out root redirects to public Discover without private reads', async ({ page }) => {
+test('guest Home and Discover are separate pages without private reads', async ({ page }) => {
   const data = await setup(page)
   data.session.steamId = null
   await page.goto('/')
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('heading', { name: 'Find your next game' })).toBeVisible()
+  const home = page.getByRole('link', { name: 'Home', exact: true })
+  await expect(home).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('link', { name: 'Split Fiction' })).toHaveAttribute('href', '/games/2001120')
+  await page.getByRole('link', { name: 'Browse games' }).press('Enter')
   await expect(page).toHaveURL('/discover')
-  await expect(page.getByRole('heading', { name: 'Search games.', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Discover new games', exact: true })).toBeVisible()
+  await home.click()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('heading', { name: 'Find your next game' })).toBeVisible()
   expect(data.reads).toEqual([])
   expect(data.requests).toEqual([])
 })
 
-test('ordinary sign-in returns Home, while explicit protected-page login resumes without Home reads', async ({ page }) => {
-  const data = await setup(page)
-  data.session.steamId = null
-  await page.route('**/api/auth/steam/login', (route) => {
-    data.session.steamId = USER_A
-    return route.fulfill({ status: 302, headers: { Location: '/' } })
+for (const path of ['/', '/discover']) {
+  test(`sign-in from ${path} returns to the signed-in dashboard`, async ({ page }) => {
+    const data = await setup(page)
+    data.session.steamId = null
+    await page.route('**/api/auth/steam/login', (route) => {
+      data.session.steamId = USER_A
+      return route.fulfill({ status: 302, headers: { Location: '/' } })
+    })
+    await page.goto(path)
+    const signIn = path === '/' ? page.getByRole('main') : page.getByRole('complementary')
+    await signIn.getByRole('link', { name: 'Sign in with Steam', exact: true }).click()
+    await expect(page).toHaveURL('/')
+    await expect(cards(page)).toHaveCount(6)
+    expect(await page.evaluate(() => sessionStorage.getItem('gamerec.auth.returnTo'))).toBeNull()
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Welcome back', exact: true })).toBeVisible()
   })
-  await page.goto('/discover')
-  await page.getByRole('link', { name: 'Sign in with Steam', exact: true }).click()
-  await expect(page).toHaveURL('/')
-  await expect(cards(page)).toHaveCount(6)
-  expect(await page.evaluate(() => sessionStorage.getItem('gamerec.auth.returnTo'))).toBeNull()
-  await page.reload()
-  await expect(page.getByRole('heading', { name: 'Welcome back', exact: true })).toBeVisible()
-})
+}
 
 test('root callback consumes a requested Recommendations destination before fetching Home', async ({ page }) => {
   const data = await setup(page)
@@ -138,11 +150,13 @@ test('authentication loading and retryable outages never expose Home data', asyn
     return recovered ? route.fulfill({ json: { steamid64: USER_A } }) : route.fulfill({ status: 503 })
   })
   await page.goto('/')
-  await expect(page.getByLabel('Checking your Steam session')).toBeVisible()
+  const guestHeading = page.getByRole('heading', { name: 'Find your next game' })
+  await expect(guestHeading).toBeVisible()
   expect(data.reads).toEqual([])
   expect(data.requests).toEqual([])
   pending.release()
-  await expect(page.getByRole('alert').first()).toBeVisible()
+  await expect(page.getByText('Steam sign-in is unavailable.', { exact: true })).toBeVisible()
+  await expect(guestHeading).toBeVisible()
   await expect(cards(page)).toHaveCount(0)
   recovered = true
   await page.getByRole('button', { name: /Try again|Retry sign-in status/ }).first().click()
@@ -369,10 +383,10 @@ test('expiry and logout remove Home data and signed-out refresh stays public', a
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(page).toHaveURL('/discover')
   await page.getByRole('link', { name: 'Home', exact: true }).click()
-  await expect(page).toHaveURL('/discover')
+  await expect(page).toHaveURL('/')
   await expect(cards(page)).toHaveCount(0)
   await page.reload()
-  await expect(page.getByRole('link', { name: 'Sign in with Steam', exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('link', { name: 'Sign in with Steam', exact: true })).toBeVisible()
   expect(data.requests).toHaveLength(1)
 })
 
@@ -382,8 +396,14 @@ test('a current protected 401 ends Home presentation without a redirect loop', a
     data.session.steamId = null
     return route.fulfill({ status: 401 })
   })
+  const expired = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.endsWith('/library') && response.status() === 401,
+  )
   await page.goto('/')
-  await expect(page).toHaveURL('/discover')
+  await expired
+  await expect(page.getByRole('complementary').getByRole('link', { name: 'Sign in with Steam' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Find your next game' })).toBeVisible()
+  await expect(page).toHaveURL('/')
   await expect(page.getByRole('heading', { name: 'Welcome back', exact: true })).toHaveCount(0)
   await expect(cards(page)).toHaveCount(0)
 })

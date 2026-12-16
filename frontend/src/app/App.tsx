@@ -9,6 +9,7 @@ import { AccountControl } from '../features/auth/AccountControl'
 import { LegacyLibraryRoute, LoginReturn, RequireAuth } from '../features/auth/AuthBoundary'
 import { consumeLoginDestination } from '../features/auth/authNavigation'
 import { HomePage } from '../features/home/HomePage'
+import { GuestHomePage } from '../features/home/GuestHomePage'
 import { ShellHeader } from '../components/ShellHeader'
 import { SavedGamesPage } from '../features/saved-games/SavedGamesPage'
 import { GameDetailsPage } from '../features/games/GameDetailsPage'
@@ -76,9 +77,10 @@ export function App() {
         <Routes>
           <Route path="/discover" element={<DiscoveryPage />} />
           <Route path="/games/:steamAppId" element={<GameDetailsPage />} />
-          <Route element={<RequireAuth key={location.pathname}
-            signedOutRedirect={location.pathname === '/' ? '/discover' : undefined} />}>
+          <Route element={<RequireAuth publicFallback={<GuestHomePage />} />}>
             <Route path="/" element={<HomeEntry />} />
+          </Route>
+          <Route element={<RequireAuth key={location.pathname} />}>
             <Route path="/recommendations" element={<RecommendationsPage />} />
             <Route path="/library" element={<LibraryPage />} />
             <Route path="/saved-games" element={<SavedGamesPage />} />

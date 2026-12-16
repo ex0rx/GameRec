@@ -42,3 +42,51 @@ VITE_DISCOVER_SEARCH_ENABLED=true API_PROXY_TARGET=http://127.0.0.1:1 \
 # Run in a second terminal from frontend/.
 PLAYWRIGHT_BASE_URL=http://127.0.0.1:5173 npm test
 ```
+
+## Public Discover and search prompts
+
+16 December 2026
+
+Guests and Steam users share **Discover new games** at `/discover`. Discover
+is enabled by default in both Vite and Compose. Set
+`VITE_DISCOVER_SEARCH_ENABLED=false` to pause the natural-language interface.
+The app still requires a Steam session for library, saved games, and
+personalised recommendations.
+
+The three original examples remain available. Each new card fills the editable
+query and returns keyboard focus to it. Search runs when the user submits.
+
+| New prompt | Query | Examples from the hosted API's first 20 results |
+| --- | --- | --- |
+| Stories worth playing | `story rich games` | The Witcher 3 (#1), Baldur’s Gate 3 (#2), Red Dead Redemption 2 (#3), Cyberpunk 2077 (#8) |
+| Competitive multiplayer | `competitive shooter` | Counter-Strike 2 (#1), Counter-Strike: Source (#2), THE FINALS (#3) |
+| Share the story | `well reviewed story-rich co-op campaign` | Split Fiction (#1), It Takes Two (#2), Baldur’s Gate 3 (#3) |
+
+The prompts use the existing search API and review-aware ranking. Current Steam
+player counts were sampled to check activity for representative leading games.
+They can fluctuate and are separate from ranking. Lower-ranked results can
+match fewer parts of a prompt. [Steam player count API](https://partner.steamgames.com/doc/webapi/ISteamUserStats?language=english)
+
+Chromium covered the guest and synthetic Steam-session search flows, and the
+explicit pause setting was tested with a production build. Impeccable's visual
+review covered 320, 390, 820, and 1440 px. I used direct Chromium screenshots
+after the Impeccable launcher could not fetch its runtime.
+
+## Guest Home
+
+Home stays at `/` for signed-out visitors. It introduces GameRec, links to
+Discover and Steam sign-in, and features The Witcher 3, Cyberpunk 2077, and
+Split Fiction. Each game opens its public detail page. Discover remains its own
+page at `/discover`.
+
+The guest page is visible while the session check runs and during a sign-in
+status outage. The sidebar still offers a retry when the check fails. After a
+verified Steam sign-in, the existing library summary and recommendation preview
+load at `/`. Requested destinations such as `/recommendations` still resume
+after login. Guest Home uses static game selections and public Steam artwork
+without account reads.
+
+Verified on localhost at 320, 390, 820, and 1440 px with keyboard focus, loaded
+Steam artwork, and navigation between Home, Discover, and game details. The
+browser regression checks cover session loading, retry, expiry, sign-out, and
+login return with simulated Steam sessions.

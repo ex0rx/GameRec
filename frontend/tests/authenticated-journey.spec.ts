@@ -100,7 +100,7 @@ test('one authenticated journey syncs, persists the feedback lifecycle, refreshe
   })
 
   await page.goto('/discover')
-  await expect(page.getByRole('heading', { name: 'Search games.', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Discover new games', exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Library', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Sign in to continue' })).toBeVisible()
   expect(libraryCalls).toBe(0)
@@ -161,7 +161,7 @@ test('one authenticated journey syncs, persists the feedback lifecycle, refreshe
   expect(unexpected).toEqual([])
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(page).toHaveURL('/discover')
-  await expect(page.getByRole('heading', { name: 'Search games.', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Discover new games', exact: true })).toBeVisible()
   const readsBeforeLogout = libraryCalls
   await page.getByRole('link', { name: 'Library', exact: true }).click()
   await expect(rows).toHaveCount(0)

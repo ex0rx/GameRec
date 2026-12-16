@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useIsMutating } from '@tanstack/react-query'
 import {
   Link,
@@ -17,10 +17,12 @@ import { useCurrentUser } from './useCurrentUser'
 import { SignInLink } from './SignInLink'
 import { consumeLoginDestination } from './authNavigation'
 
-export function RequireAuth({ signedOutRedirect }: { signedOutRedirect?: string }) {
+export function RequireAuth({ publicFallback }: { publicFallback?: ReactNode }) {
   const currentUser = useCurrentUser()
   const signingOut = useIsMutating({ mutationKey: ['auth-logout'] }) > 0
-  if (signingOut || currentUser.isPending || currentUser.isFetching) {
+  const checking = signingOut || currentUser.isPending || currentUser.isFetching
+  if (publicFallback && (checking || currentUser.isError || !currentUser.data)) return publicFallback
+  if (checking) {
     return (
       <section className="feedback-state auth-state" role="status" aria-label="Checking your Steam session">
         <p>{signingOut ? 'Signing out…' : 'Checking your Steam session…'}</p>
@@ -40,7 +42,6 @@ export function RequireAuth({ signedOutRedirect }: { signedOutRedirect?: string 
     )
   }
   if (!currentUser.data) {
-    if (signedOutRedirect) return <Navigate to={signedOutRedirect} replace />
     return (
       <section className="feedback-state auth-state" aria-labelledby="sign-in-required-heading">
         <h1 id="sign-in-required-heading">Sign in to continue</h1>

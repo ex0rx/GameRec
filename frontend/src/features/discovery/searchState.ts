@@ -27,6 +27,24 @@ export const examples = [
     artwork: { appId: 1237970, name: 'Titanfall 2' },
     summary: 'Fast-paced first-person shooters',
   },
+  {
+    title: 'Stories worth playing',
+    query: 'story rich games',
+    artwork: { appId: 1091500, name: 'Cyberpunk 2077' },
+    summary: 'Narrative-driven games',
+  },
+  {
+    title: 'Competitive multiplayer',
+    query: 'competitive shooter',
+    artwork: { appId: 730, name: 'Counter-Strike 2' },
+    summary: 'PvP shooters',
+  },
+  {
+    title: 'Share the story',
+    query: 'well reviewed story-rich co-op campaign',
+    artwork: { appId: 2001120, name: 'Split Fiction' },
+    summary: 'Story-rich games with co-op',
+  },
 ]
 
 // Common labels present in the Steam metadata audit. Custom labels still work.

@@ -2,6 +2,8 @@
 
 ## Release status
 
+On 16 December 2026 (Singapore time), commit `d874f7b` went live on Render (`dep-dcgng529lscs73ddngs0`) and Vercel (`dpl_FgPBwBV8bHLxshdvm5suk6FeAhkq`). Render deployed the pushed `feat/steam-auth` commit, and Vercel promoted a staged CLI build of its tracked frontend. The production API and Vercel proxy passed readiness and title autocomplete. The open-world RPG prompt and its build-variety paraphrase both returned five leading results with evidence for every requested feature. The Witcher 3 and Cyberpunk 2077 ranked first and third. Signed-out Chromium verified the four feature labels on desktop and mobile.
+
 On 16 December 2026 (Singapore time), commit `c6566cb` went live on Render (`dep-dcgn234s728c73diavbg`) and Vercel (`dpl_Fun6F2WCecfy1tbybUKu6XGEqmS5`). The commit was already on `ex0rx/GameRec` branch `feat/steam-auth`. I resumed the existing free Render service and deployed that exact commit. I staged and promoted a Vercel CLI build from its tracked `frontend` directory. The Vercel Git integration still points to `ex0rx/game-rec`, so this release used a direct CLI deployment.
 
 Render health and readiness and Vercel’s proxied readiness returned HTTP 200. Public Discover returned all four example story-rich games in the first 20. `competitive shooter` returned Counter-Strike 2 and Counter-Strike: Source first and second, with Apex Legends ninth. Signed-out Chromium confirmed search results, the restored card title typography, and the Steam sign-in control at desktop and phone widths. The temporary staging bypass was revoked after promotion.

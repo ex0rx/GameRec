@@ -66,7 +66,7 @@ function DiscoverySearch() {
     <>
       <div className={`discovery-content discover-page${submitted ? ' has-search' : ''}`}>
         <div className="page-heading">
-          <h1>Search games.</h1>
+          <h1>Discover new games</h1>
           {!submitted && <p>Explore the Steam catalogue in your own words.</p>}
         </div>
         <SearchForm

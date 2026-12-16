@@ -22,7 +22,7 @@ test('paused Discover skips saved queries and keeps keyboard title search', asyn
   await expect(page.getByText(/Natural-language search is paused/)).toBeVisible()
   await expect(page.getByLabel('What would you like to play?')).toHaveCount(0)
   const search = page.getByRole('combobox', { name: 'Global game search' })
-  await expect(search).toHaveAttribute('placeholder', 'Search by game title…')
+  await expect(search).toHaveAttribute('placeholder', 'Find a game by title')
   await search.fill('cyberpunk')
   await expect(page.getByRole('option', { name: 'Cyberpunk 2077' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Search Discover/ })).toHaveCount(0)

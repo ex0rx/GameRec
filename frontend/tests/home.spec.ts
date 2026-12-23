@@ -98,7 +98,7 @@ test('guest Home and Discover are separate pages without private reads', async (
   await expect(page.getByRole('link', { name: 'Split Fiction' })).toHaveAttribute('href', '/games/2001120')
   await page.getByRole('link', { name: 'Browse games' }).press('Enter')
   await expect(page).toHaveURL('/discover')
-  await expect(page.getByRole('heading', { name: 'Discover new games', exact: true })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'What would you like to play?' })).toBeVisible()
   await home.click()
   await expect(page).toHaveURL('/')
   await expect(page.getByRole('heading', { name: 'Find your next game' })).toBeVisible()

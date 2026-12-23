@@ -194,20 +194,24 @@ function GameDetailsContent({ appId }: { appId: number }) {
                 </div>
               </div>
             </section>
-            {data.short_description ? (
-              <section className="game-details-description" aria-labelledby="game-description-heading">
-                <h2 id="game-description-heading">About this game</h2>
-                <p>{data.short_description}</p>
-              </section>
-            ) : <p className="game-details-description game-details-muted">No description is stored for this game.</p>}
-            {hasInformation && <section className="game-details-information" aria-labelledby="game-information-heading">
-              <h2 id="game-information-heading">Game information</h2>
-              <dl>
-                {data.developers.length > 0 && <div><dt>Developer</dt><dd>{data.developers.join(', ')}</dd></div>}
-                {data.publishers.length > 0 && <div><dt>Publisher</dt><dd>{data.publishers.join(', ')}</dd></div>}
-                {data.categories.length > 0 && <div><dt>Categories</dt><dd>{data.categories.join(', ')}</dd></div>}
-              </dl>
-            </section>}
+            <div className="game-details-overview">
+              {data.short_description ? (
+                <section className="game-details-description" aria-labelledby="game-description-heading">
+                  <h2 id="game-description-heading">About this game</h2>
+                  <p>{data.short_description}</p>
+                </section>
+              ) : <p className="game-details-description game-details-muted">No description is stored for this game.</p>}
+              {hasInformation && <section className="game-details-information" aria-labelledby="game-information-heading">
+                <h2 id="game-information-heading">Game information</h2>
+                <dl>
+                  {data.developers.length > 0 && <div><dt>Developer</dt><dd>{data.developers.join(', ')}</dd></div>}
+                  {data.publishers.length > 0 && <div><dt>Publisher</dt><dd>{data.publishers.join(', ')}</dd></div>}
+                  {data.categories.length > 0 && (
+                    <div className="game-details-categories"><dt>Categories</dt><dd>{data.categories.join(', ')}</dd></div>
+                  )}
+                </dl>
+              </section>}
+            </div>
             <PersonalGameContext appId={appId} title={title} />
           </>
         )}

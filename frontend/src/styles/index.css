@@ -38,6 +38,12 @@
   --space-6: 24px;
   --space-8: 32px;
   --space-12: 48px;
+  --content-gutter: 48px;
+  --content-width: 1440px;
+  --section-gap: 40px;
+  --split-gap: clamp(24px, 4vw, 56px);
+  --panel-padding: 24px;
+  --card-gap: 16px;
   --color-danger: #f2b8b8;
   --color-overlay: rgb(0 0 0 / 60%);
 }
@@ -222,7 +228,7 @@ svg {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 0 48px;
+  padding-inline: max(var(--content-gutter), calc((100% - var(--content-width)) / 2 + var(--content-gutter)));
   border-bottom: 1px solid var(--color-line);
   font-size: var(--text-sm);
 }
@@ -239,9 +245,9 @@ svg {
 }
 .discovery-content {
   width: 100%;
-  max-width: 1440px;
+  max-width: var(--content-width);
   margin: 0 auto;
-  padding: 40px 48px 48px;
+  padding: var(--section-gap) var(--content-gutter) var(--space-12);
 }
 .page-heading {
   margin-bottom: 28px;
@@ -439,10 +445,11 @@ input::placeholder {
 }
 .section-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 20px;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--card-gap);
 }
 .section-heading h2 {
   font-size: clamp(1.125rem, 2vw, 1.45rem);
@@ -524,7 +531,7 @@ input::placeholder {
 .game-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 32px 24px;
+  gap: var(--space-6) var(--card-gap);
 }
 .game-card {
   min-width: 0;
@@ -816,20 +823,21 @@ input::placeholder {
   }
 }
 @media (max-width: 1200px) {
+  :root {
+    --content-gutter: 32px;
+    --section-gap: 32px;
+  }
   .app-shell {
     grid-template-columns: 200px minmax(0, 1fr);
-  }
-  .page-header {
-    padding-inline: 32px;
-  }
-  .discovery-content {
-    padding: 32px 32px 40px;
   }
   .game-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 900px) {
+  :root {
+    --content-gutter: 24px;
+  }
   .app-shell {
     display: block;
   }
@@ -862,16 +870,21 @@ input::placeholder {
   }
   .page-header {
     height: 52px;
-    padding-inline: 24px;
   }
   .discovery-content {
-    padding: 24px 24px 36px;
+    padding-block: var(--space-6) var(--section-gap);
   }
   .page-heading {
     margin-bottom: 24px;
   }
 }
 @media (max-width: 560px) {
+  :root {
+    --content-gutter: 20px;
+    --panel-padding: 12px;
+    --section-gap: 24px;
+    --card-gap: 12px;
+  }
   .sidebar {
     padding: 16px 20px 0;
   }
@@ -892,14 +905,13 @@ input::placeholder {
     display: inline;
   }
   .page-header {
-    padding-inline: 20px;
     height: 48px;
   }
   .header-caption {
     display: none;
   }
   .discovery-content {
-    padding: 24px 20px 32px;
+    padding-bottom: var(--space-8);
   }
   .search-box {
     gap: 12px;
@@ -1172,9 +1184,17 @@ input::placeholder {
   display: grid;
   grid-template-columns: 208px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 24px;
-  padding: 20px 0;
+  gap: var(--space-6);
+  padding: var(--space-4) var(--panel-padding);
   border-bottom: 1px solid var(--color-line);
+}
+.library-games {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+.library-games .library-game-row:last-child {
+  border-bottom: 0;
 }
 .library-game-info {
   min-width: 0;
@@ -1251,7 +1271,7 @@ input::placeholder {
     grid-template-columns: 112px minmax(0, 1fr);
     align-items: start;
     gap: 8px 16px;
-    padding: 16px 0;
+    padding: var(--panel-padding);
   }
   .library-game-info h3 {
     font-size: 12px;

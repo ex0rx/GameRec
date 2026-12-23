@@ -65,10 +65,7 @@ function DiscoverySearch() {
   return (
     <>
       <div className={`discovery-content discover-page${submitted ? ' has-search' : ''}`}>
-        <div className="page-heading">
-          <h1>Discover new games</h1>
-          {!submitted && <p>Explore the Steam catalogue in your own words.</p>}
-        </div>
+        <h1 className="sr-only">Discover</h1>
         <SearchForm
           key={params.toString()}
           initialState={state}

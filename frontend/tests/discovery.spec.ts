@@ -87,7 +87,7 @@ for (const session of [{ name: 'guest', steamId: null }, { name: 'Steam session'
     await mockCurrentUser(page, session.steamId)
     await page.goto('/discover')
 
-    await expect(page.getByRole('heading', { name: 'Discover new games' })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'What would you like to play?' })).toBeVisible()
     if (session.steamId) {
       await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
     } else {

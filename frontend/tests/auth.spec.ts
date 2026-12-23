@@ -41,7 +41,7 @@ test('signed-out discovery remains public and Steam sign-in is top-level navigat
   })
   await page.goto('/discover')
   await expect(signIn(page)).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Discover new games', exact: true })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'What would you like to play?' })).toBeVisible()
   expect(calls).toEqual([])
   await signIn(page).click()
   await expect(page).toHaveURL('/api/auth/steam/login')
@@ -273,7 +273,8 @@ test('logout pending blocks private presentation until the server confirms succe
   await expect(signIn(page)).toHaveCount(0)
   release()
   await expect(page).toHaveURL('/discover')
-  await expect(signIn(page)).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'What would you like to play?' })).toBeVisible()
+  await expect(page.getByLabel('Steam account').getByRole('link', { name: 'Sign in with Steam', exact: true })).toBeVisible()
 })
 
 test('an uncertain logout response rechecks the server and recognizes a revoked session', async ({ page }) => {

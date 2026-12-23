@@ -3,15 +3,15 @@
 }
 
 .discover-page .page-heading {
-  margin-bottom: 30px;
+  margin-bottom: var(--space-6);
 }
 
-.discover-page.has-search .page-heading {
-  margin-bottom: 22px;
-}
-
-.discover-page.has-search .page-heading h1 {
-  font-size: 2.05rem;
+.discover-page .search-form {
+  min-width: 0;
+  padding: var(--panel-padding);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
 }
 
 .discover-page .search-label {
@@ -28,7 +28,7 @@
   padding: 8px 8px 8px 16px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-card);
-  background: var(--color-surface);
+  background: var(--color-canvas);
 }
 
 .discover-page .search-box:focus-within {
@@ -82,7 +82,7 @@
 
 .discover-page .filters {
   margin-top: 8px;
-  border-bottom: 1px solid var(--color-line);
+  border: 0;
 }
 
 .discover-page .filters summary {
@@ -112,7 +112,8 @@
 }
 
 .discover-page .filters-content {
-  padding: 6px 0 18px;
+  padding: var(--space-3) 0 0;
+  border-top: 1px solid var(--color-line);
 }
 
 .discover-page .filter-fields {
@@ -210,7 +211,7 @@
 
 .discover-page .search-start,
 .discover-page .results-section {
-  margin-top: 24px;
+  margin-top: var(--section-gap);
 }
 
 .discover-page .search-start .section-heading,
@@ -364,14 +365,6 @@
 @media (max-width: 560px) {
   .discover-page .page-heading {
     margin-bottom: 19px;
-  }
-
-  .discover-page.has-search .page-heading {
-    margin-bottom: 15px;
-  }
-
-  .discover-page.has-search .page-heading h1 {
-    font-size: 1.75rem;
   }
 
   .discover-page.has-search #query-help {

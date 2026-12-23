@@ -20,7 +20,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   align-items: start;
-  gap: clamp(24px, 4vw, 56px);
+  gap: var(--split-gap);
 }
 .game-details-hero > .artwork {
   border-radius: var(--radius-card);
@@ -75,12 +75,28 @@
 .game-details-steam {
   margin-top: 24px;
 }
-.game-details-description,
-.game-details-information,
+.game-details-overview,
 .game-details-library {
-  margin-top: 32px;
-  padding-top: 24px;
+  margin-top: var(--section-gap);
+  padding-top: var(--space-6);
   border-top: 1px solid var(--color-line);
+}
+.game-details-overview {
+  display: grid;
+  gap: var(--space-6);
+  align-items: start;
+}
+.game-details-information {
+  padding: var(--panel-padding);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+@media (min-width: 760px) {
+  .game-details-overview:has(.game-details-information) {
+    grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr);
+    gap: var(--split-gap);
+  }
 }
 .game-details-content h2 {
   margin-bottom: 16px;
@@ -102,8 +118,12 @@
 }
 .game-details-information dl > div {
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: minmax(80px, 0.4fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.game-details-information dl > .game-details-categories {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
 }
 .game-details-information dd,
 .game-details-playtime dd {
@@ -163,10 +183,5 @@
   .game-details-information dl > div {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
-  }
-  .game-details-description,
-  .game-details-information,
-  .game-details-library {
-    margin-top: 24px;
   }
 }

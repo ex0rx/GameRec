@@ -47,8 +47,9 @@ PLAYWRIGHT_BASE_URL=http://127.0.0.1:5173 npm test
 
 16 December 2026
 
-Guests and Steam users share **Discover new games** at `/discover`. Discover
-is enabled by default in both Vite and Compose. Set
+Guests and Steam users share the Discover search page at `/discover`, where
+the search form appears first. Discover is enabled by default in both Vite
+and Compose. Set
 `VITE_DISCOVER_SEARCH_ENABLED=false` to pause the natural-language interface.
 The app still requires a Steam session for library, saved games, and
 personalised recommendations.
@@ -90,3 +91,32 @@ Verified on localhost at 320, 390, 820, and 1440 px with keyboard focus, loaded
 Steam artwork, and navigation between Home, Discover, and game details. The
 browser regression checks cover session loading, retry, expiry, sign-out, and
 login return with simulated Steam sessions.
+
+## Lookscout layout adaptation
+
+GameRec uses the split hero, grouped actions, and repeatable card and list
+layouts shown in the published previews of the Lookscout low-fidelity kit.
+The previews supplied the layout reference because the live Figma frames were
+unavailable in this session. [Lookscout kit and previews](https://www.freefigmatemplates.com/gallery/lofi-wireframe-kit)
+
+| GameRec surface | Layout adaptation |
+| --- | --- |
+| Guest Home | Browse and Steam sign-in sit alongside a linked Witcher 3 feature. A three-game gallery follows. |
+| Discover | Wide screens place the introduction alongside the search and filters. Smaller screens stack them. Prompts and results use the full content width. |
+| Signed-in Home and Recommendations | The library summary is grouped in a panel. Shared game cards keep cover, title, search evidence, and actions together. |
+| Library and Saved Games | Both use the same framed list with artwork, metadata, and actions aligned by row. |
+| Game details | The description and game information sit side by side on wide screens. Long category lists use the full panel width. |
+
+Shared gutters align the frame, header search, and page content. Section and
+card spacing use common tokens. GameRec retains its Inter typography, dark
+palette, and Steam artwork. Routing, authentication, APIs, and recommendation
+ranking use the existing implementations.
+
+Chromium checks used the local catalogue for public screens and simulated Steam
+sessions for private screens. The layout review covered guest Home, Discover,
+search results, game details, signed-in Home, Recommendations, Library, and Saved
+Games at 320, 390, 820, 1024, and 1440 px. A separate keyboard pass verified prompt
+selection, search submission, and focus return after closing an explanation.
+ESLint, TypeScript, and the Vite production build passed. The browser suite
+passed 261 cases on the final layout. The remaining sign-out assertion was
+scoped to the account control and passed in a 32-case auth and saved-games rerun.

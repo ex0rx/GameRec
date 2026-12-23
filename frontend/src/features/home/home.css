@@ -1,9 +1,16 @@
-.guest-home .guest-home-intro {
-  margin-block: 0;
-  padding-block: clamp(16px, 5vw, 72px) clamp(32px, 5vw, 72px);
+.guest-home-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: var(--split-gap);
+  padding-block: var(--space-6) var(--section-gap);
+}
+.guest-home-intro .page-heading {
+  margin: 0;
 }
 .guest-home-intro h1 {
-  font-size: clamp(2rem, 5vw, 4.25rem);
+  max-width: 13ch;
+  font-size: clamp(2rem, 4.5vw, 4.25rem);
 }
 .guest-home-intro p {
   max-width: 48ch;
@@ -20,14 +27,13 @@
   margin-top: 0;
 }
 .guest-home-featured {
-  padding-top: 24px;
+  padding-top: var(--space-6);
   border-top: 1px solid var(--color-line);
 }
 .guest-home-games {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 16px;
+  gap: var(--card-gap);
   list-style: none;
 }
 .guest-home-game {
@@ -59,6 +65,13 @@
   color: var(--color-muted);
 }
 @media (max-width: 660px) {
+  .guest-home-intro {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 0;
+  }
+  .guest-home-intro h1 {
+    max-width: none;
+  }
   .guest-home-games {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
@@ -68,8 +81,10 @@
   margin-bottom: 32px;
 }
 .home-library {
-  padding-block: 24px;
-  border-block: 1px solid var(--color-line);
+  padding: var(--panel-padding);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
 }
 .home-section-heading {
   align-items: center;
@@ -147,7 +162,7 @@
   max-width: 140px;
 }
 .home-recommendations {
-  margin-top: 32px;
+  margin-top: var(--section-gap);
 }
 .home-content .feedback-state {
   padding-block: 32px;
@@ -163,9 +178,6 @@
 @media (max-width: 560px) {
   .home-welcome {
     margin-bottom: 24px;
-  }
-  .home-library {
-    padding-block: 16px;
   }
   .home-library-summary {
     display: block;

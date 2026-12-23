@@ -7,26 +7,30 @@ import { GameDetailsLink } from '../games/GameDetailsLink'
 import './home.css'
 
 const featuredGames = [
-  { appId: 292030, name: 'The Witcher 3: Wild Hunt' },
   { appId: 1091500, name: 'Cyberpunk 2077' },
+  { appId: 1086940, name: 'Baldur’s Gate 3' },
   { appId: 2001120, name: 'Split Fiction' },
 ]
+const spotlight = { appId: 292030, name: 'The Witcher 3: Wild Hunt' }
 
 export function GuestHomePage() {
   return (
     <div className="discovery-content guest-home">
-      <div className="page-heading guest-home-intro">
-        <h1>Find your next game</h1>
-        <p>Explore the Steam catalogue and sign in for recommendations based on the games you play.</p>
-        <div className="guest-home-actions">
-          {discoverSearchEnabled && (
-            <Link className="button primary" to="/discover">
-              Browse games <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-          )}
-          <SignInLink className={`button ${discoverSearchEnabled ? 'secondary' : 'primary'}`} />
+      <section className="guest-home-intro" aria-labelledby="guest-home-heading">
+        <div className="page-heading">
+          <h1 id="guest-home-heading">Find your next game</h1>
+          <p>Explore the Steam catalogue and sign in for recommendations based on the games you play.</p>
+          <div className="guest-home-actions">
+            {discoverSearchEnabled && (
+              <Link className="button primary" to="/discover">
+                Browse games <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            )}
+            <SignInLink className={`button ${discoverSearchEnabled ? 'secondary' : 'primary'}`} />
+          </div>
         </div>
-      </div>
+        <GuestGameLink game={spotlight} />
+      </section>
       <section className="guest-home-featured" aria-labelledby="featured-games-heading">
         <div className="section-heading">
           <h2 id="featured-games-heading">Featured games</h2>
@@ -34,14 +38,20 @@ export function GuestHomePage() {
         <ul className="guest-home-games">
           {featuredGames.map((game) => (
             <li key={game.appId}>
-              <GameDetailsLink className="guest-home-game" appId={game.appId}>
-                <div aria-hidden="true"><Artwork {...game} /></div>
-                <span>{game.name}<ArrowUpRight size={16} aria-hidden="true" /></span>
-              </GameDetailsLink>
+              <GuestGameLink game={game} />
             </li>
           ))}
         </ul>
       </section>
     </div>
+  )
+}
+
+function GuestGameLink({ game }: { game: (typeof featuredGames)[number] }) {
+  return (
+    <GameDetailsLink className="guest-home-game" appId={game.appId}>
+      <div aria-hidden="true"><Artwork {...game} /></div>
+      <span>{game.name}<ArrowUpRight size={16} aria-hidden="true" /></span>
+    </GameDetailsLink>
   )
 }

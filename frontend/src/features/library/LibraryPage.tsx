@@ -1,12 +1,13 @@
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Library } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Library, SearchX } from 'lucide-react'
 import { ApiError, errorMessage } from '../../api/client'
 import type { CurrentUser, LibraryResponse } from '../../api/types'
 import { ErrorState } from '../../components/States'
 import { LibraryGameRow } from './LibraryGameRow'
+import { LibraryFilterControls } from './LibraryFilterControls'
 import { LibrarySyncAction } from './LibrarySyncAction'
 import { useSteamLibrary } from './useSteamLibrary'
-import { LIBRARY_PAGE_SIZE, myLibraryPath, readLibraryPage } from './libraryState'
+import { LIBRARY_PAGE_SIZE, myLibraryPath, readLibraryFilters, readLibraryPage } from './libraryState'
 import { formatLibrarySyncTime } from './syncTime'
 
 function LibrarySkeleton() {
@@ -43,9 +44,14 @@ export function LibraryPage() {
   const { steamid64: steamId } = useOutletContext<CurrentUser>()
   const [params] = useSearchParams()
   const page = readLibraryPage(params)
+  const filters = readLibraryFilters(params)
+  const filtered = !!(filters.minPlaytimeMinutes || filters.preference || filters.playedRecently)
   const navigate = useNavigate()
-  const query = useSteamLibrary(steamId, LIBRARY_PAGE_SIZE, (page - 1) * LIBRARY_PAGE_SIZE)
-  const data = query.data
+  const query = useSteamLibrary(steamId, LIBRARY_PAGE_SIZE, (page - 1) * LIBRARY_PAGE_SIZE, filters, {
+    keepPreviousPage: true,
+  })
+  // Keep the controls steady while the new page loads.
+  const data = query.isPlaceholderData ? undefined : query.data
   const unknown = query.error instanceof ApiError && query.error.status === 404
 
   return (
@@ -61,16 +67,26 @@ export function LibraryPage() {
           aria-busy={query.isFetching}
         >
           <div className="section-heading library-results-heading">
-            <div>
-              <h2 id="library-heading">Stored games</h2>
-              <p className="library-identity">Your stored Steam library</p>
-            </div>
-            {data && (
+            <h2 id="library-heading">Stored games</h2>
+            {query.data && (
               <Link className="button secondary" to="/recommendations">
                 View recommendations <ArrowRight size={16} aria-hidden="true" />
               </Link>
             )}
           </div>
+          {query.data?.sync_allowed && (
+            <LibrarySyncAction
+              key={steamId}
+              steamId={steamId}
+              isRefreshing={query.isFetching}
+              onRefresh={() => {
+                void query.refetch({ cancelRefetch: false })
+              }}
+            />
+          )}
+          <LibraryFilterControls filters={filters} onChange={(next) => {
+            void navigate(myLibraryPath(1, next))
+          }} />
           {!data && (query.isFetching || query.isPending) ? (
             <LibrarySkeleton />
           ) : !data && query.isError ? (
@@ -84,16 +100,6 @@ export function LibraryPage() {
           ) : (
             data && (
               <>
-                {data.sync_allowed && (
-                  <LibrarySyncAction
-                    key={steamId}
-                    steamId={steamId}
-                    isRefreshing={query.isFetching}
-                    onRefresh={() => {
-                      void query.refetch({ cancelRefetch: false })
-                    }}
-                  />
-                )}
                 {query.isError && (
                   <div className="library-refresh-warning" role="alert">
                     <p>
@@ -118,7 +124,7 @@ export function LibraryPage() {
                 )}
                 <div className="library-overview">
                   <span>
-                    {data.total_games} {data.total_games === 1 ? 'stored game' : 'stored games'}
+                    {data.total_games} {filtered ? 'matching' : 'stored'} {data.total_games === 1 ? 'game' : 'games'}
                   </span>
                   {data.library_last_synced_at ? (
                     <span>
@@ -132,7 +138,14 @@ export function LibraryPage() {
                   )}
                 </div>
                 <p className="library-recorded-note">Playtime reflects the last stored sync.</p>
-                {data.total_games === 0 ? (
+                {data.total_games === 0 && filtered ? (
+                  <div className="feedback-state" role="status">
+                    <SearchX size={28} aria-hidden="true" />
+                    <h2>No games match these filters</h2>
+                    <p>Change a filter to see more of your stored library.</p>
+                    <Link className="button secondary" to={myLibraryPath()}>Show all stored games</Link>
+                  </div>
+                ) : data.total_games === 0 ? (
                   <div className="feedback-state" role="status">
                     <Library size={28} aria-hidden="true" />
                     <h2>No games stored for this library</h2>
@@ -146,10 +159,10 @@ export function LibraryPage() {
                   <div className="feedback-state" role="status">
                     <h2>No games on this page</h2>
                     <p>
-                      The stored library has {data.total_games} games. Choose another page to
-                      browse them.
+                      {data.total_games} {filtered ? 'matching' : 'stored'} games are available.
+                      Choose another page to browse them.
                     </p>
-                    <Link className="button secondary" to={myLibraryPath()}>
+                    <Link className="button secondary" to={myLibraryPath(1, filters)}>
                       Return to first page
                     </Link>
                   </div>
@@ -160,7 +173,7 @@ export function LibraryPage() {
                   <span role="status">
                     {data.games.length
                       ? `${data.offset + 1}–${data.offset + data.games.length} of ${data.total_games} games`
-                      : `0 games shown · ${data.total_games} stored`}
+                      : `0 games shown · ${data.total_games} ${filtered ? 'matching' : 'stored'}`}
                   </span>
                   <div>
                     <button
@@ -168,7 +181,7 @@ export function LibraryPage() {
                       disabled={data.offset === 0}
                       onClick={() => {
                         void navigate(
-                          myLibraryPath(Math.max(1, Math.floor(data.offset / data.limit))),
+                          myLibraryPath(Math.max(1, Math.floor(data.offset / data.limit)), filters),
                         )
                       }}
                     >
@@ -179,7 +192,7 @@ export function LibraryPage() {
                       disabled={data.offset + data.limit >= data.total_games}
                       onClick={() => {
                         void navigate(
-                          myLibraryPath(Math.floor(data.offset / data.limit) + 2),
+                          myLibraryPath(Math.floor(data.offset / data.limit) + 2, filters),
                         )
                       }}
                     >

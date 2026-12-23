@@ -271,7 +271,10 @@ export function SearchForm({ initialState, onSearch, busy, initialError }: Props
                 >
                   <strong>{example.title}</strong>
                   <span className="example-summary">{example.summary}</span>
-                  <span className="example-action"><Plus size={14} aria-hidden="true" /> Use this prompt</span>
+                  <span className="example-action">
+                    <Plus size={16} aria-hidden="true" />
+                    <span className="sr-only">Use this prompt</span>
+                  </span>
                 </button>
               </div>
             ))}

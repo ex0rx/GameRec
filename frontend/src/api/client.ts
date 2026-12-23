@@ -221,6 +221,11 @@ export function getSteamLibrary(
     limit: String(options.limit ?? 50),
     offset: String(options.offset ?? 0),
   })
+  if (options.minPlaytimeMinutes !== undefined) {
+    params.set('min_playtime_minutes', String(options.minPlaytimeMinutes))
+  }
+  if (options.preference) params.set('preference', options.preference)
+  if (options.playedRecently) params.set('played_recently', 'true')
   return request<LibraryResponse>(
     `/users/${encodeURIComponent(steamId.trim())}/library?${params.toString()}`,
     { signal },

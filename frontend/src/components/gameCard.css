@@ -4,9 +4,8 @@
   align-self: stretch;
   min-width: 0;
   overflow: visible;
-  border: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
   border-radius: var(--radius-card);
-  background: var(--color-surface);
 }
 
 .catalogue-card-link {
@@ -16,9 +15,60 @@
 }
 
 .catalogue-card-cover {
+  position: relative;
   overflow: hidden;
-  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
+  border-radius: var(--radius-card);
   background: var(--color-surface);
+}
+
+.recommendation-rank {
+  position: absolute;
+  inset: 0 var(--space-2) auto auto;
+  inline-size: 2.25rem;
+  color: var(--color-rank-silver);
+  pointer-events: none;
+}
+
+.recommendation-rank svg {
+  display: block;
+  width: 100%;
+}
+
+.rank-ribbon {
+  fill: currentColor;
+  stroke: var(--color-canvas);
+  stroke-width: 2.5;
+  paint-order: stroke fill;
+}
+
+.rank-ribbon-seams {
+  fill: none;
+  stroke: var(--color-canvas);
+  opacity: 0.3;
+}
+
+.rank-medallion {
+  fill: var(--color-canvas);
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.rank-medallion-outline {
+  fill: var(--color-canvas);
+}
+
+.recommendation-rank text {
+  fill: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+
+.recommendation-rank[data-rank='1'] {
+  color: var(--color-rank-gold);
+}
+
+.recommendation-rank[data-rank='3'] {
+  color: var(--color-rank-bronze);
 }
 
 .catalogue-card-cover .artwork {
@@ -34,57 +84,55 @@
 }
 
 .catalogue-card .game-title-row {
-  display: block;
   padding: var(--space-3) var(--space-3) 0;
 }
 
 .catalogue-card .game-title-row h3 {
-  font-size: 13px;
-  font-weight: 550;
-  line-height: 1.6;
+  font-size: var(--text-card-title);
+  font-weight: var(--card-title-weight);
+  line-height: 1.35;
   overflow-wrap: anywhere;
-}
-
-@media (max-width: 560px) {
-  .catalogue-card .game-title-row h3 {
-    font-size: 14px;
-  }
 }
 
 .catalogue-card-link:focus-visible h3,
 .catalogue-card-link:hover h3 {
-  color: var(--color-accent, var(--color-ink));
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .catalogue-card-facts {
   margin: 0.375rem var(--space-3) 0;
   color: var(--color-muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   line-height: 1.5;
 }
 
 .catalogue-card .catalogue-card-actions {
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  column-gap: 0.875rem;
-  row-gap: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--space-2);
   min-width: 0;
   margin-top: auto;
-  padding: 0.375rem 0 var(--space-1) var(--space-3);
+  padding: var(--space-2) 0 var(--space-2) var(--space-3);
   border-top: 0;
 }
 
 .catalogue-card-actions .explain-link,
 .catalogue-card-actions > a {
+  grid-column: 1;
+  justify-self: start;
+  justify-content: flex-start;
   gap: 0.375rem;
-  min-height: 44px;
-  font-size: 0.8125rem;
+  min-height: 24px;
+  padding-block: 0;
+  font-size: var(--text-sm);
+  line-height: 1.4;
   color: var(--color-muted);
 }
 
 .catalogue-card-actions .explain-link:hover,
 .catalogue-card-actions > a:hover {
-  color: var(--color-accent, var(--color-ink));
+  color: var(--color-ink);
 }
 
 .catalogue-card-actions .saved-game-control {
@@ -92,24 +140,28 @@
 }
 
 .catalogue-card-actions .button.saved-game-button {
-  margin-inline-start: auto;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
   min-width: 44px;
   min-height: 44px;
   padding: 0.375rem;
   border-color: transparent;
   background: transparent;
-  color: var(--color-muted);
+  color: var(--color-ink);
 }
 
-.catalogue-card-actions .saved-game-button[aria-pressed='true'],
 .catalogue-card-actions .saved-game-button:hover:not(:disabled) {
-  color: var(--color-accent, var(--color-ink));
+  color: var(--color-ink);
   background: var(--color-elevated);
+}
+.catalogue-card-actions .saved-game-button[aria-pressed='true'] {
+  color: var(--color-accent);
 }
 
 .catalogue-card-actions .saved-game-button svg {
-  width: 17px;
-  height: 17px;
+  width: 24px;
+  height: 24px;
 }
 
 .catalogue-card-actions .saved-game-label {
@@ -117,11 +169,13 @@
 }
 
 .catalogue-card-actions .saved-game-feedback {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
 }
 
 .recommendations-content .recommendations-heading {
   align-items: center;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
 }
 
 .recommendations-content .recommendations-heading .refresh-button {

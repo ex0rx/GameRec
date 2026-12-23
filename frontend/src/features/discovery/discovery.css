@@ -8,17 +8,15 @@
 
 .discover-page .search-form {
   min-width: 0;
-  padding: var(--panel-padding);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
 }
 
 .discover-page .search-label {
   display: block;
-  margin-bottom: 10px;
-  font-size: 0.9375rem;
-  font-weight: 600;
+  margin-bottom: var(--space-3);
+  font-family: var(--font-heading);
+  font-size: 1.625rem;
+  font-weight: var(--heading-weight);
+  line-height: 1.15;
 }
 
 .discover-page .search-box {
@@ -26,13 +24,17 @@
   align-items: center;
   gap: 12px;
   padding: 8px 8px 8px 16px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-control-line);
   border-radius: var(--radius-card);
-  background: var(--color-canvas);
+  background: var(--color-surface);
 }
 
 .discover-page .search-box:focus-within {
   border-color: var(--color-accent);
+}
+.discover-page .search-box:has(textarea:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 .discover-page .search-box.has-error,
@@ -43,8 +45,8 @@
 .discover-page .search-box textarea {
   flex: 1;
   min-width: 0;
-  height: 54px;
-  padding: 6px 0;
+  height: 56px;
+  padding: 4px 0;
   border: 0;
   outline: none;
   resize: none;
@@ -52,10 +54,6 @@
   color: var(--color-ink);
   font-size: 1rem;
   line-height: 1.4;
-}
-
-.discover-page.has-search .search-box textarea {
-  height: 44px;
 }
 
 .discover-page .search-submit {
@@ -91,11 +89,17 @@
   gap: 8px;
   width: fit-content;
   min-height: 44px;
-  padding: 0 6px 0 0;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-control-line);
+  border-radius: var(--radius-control);
   color: var(--color-ink);
   font-size: 0.875rem;
   font-weight: 550;
   list-style: none;
+}
+.discover-page .filters summary:hover,
+.discover-page .filters[open] summary {
+  background: var(--color-elevated);
 }
 
 .discover-page .filters summary::-webkit-details-marker {
@@ -104,7 +108,7 @@
 
 .discover-page .filter-chevron {
   color: var(--color-muted);
-  transition: transform 160ms ease-out;
+  transition: transform var(--motion-control);
 }
 
 .discover-page .filters[open] .filter-chevron {
@@ -112,8 +116,11 @@
 }
 
 .discover-page .filters-content {
-  padding: var(--space-3) 0 0;
-  border-top: 1px solid var(--color-line);
+  margin-top: var(--space-3);
+  padding: var(--panel-padding);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
 }
 
 .discover-page .filter-fields {
@@ -142,9 +149,9 @@
   width: 100%;
   min-height: 44px;
   padding: 8px 10px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-control-line);
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-canvas);
   color: var(--color-ink);
   font-size: 0.9375rem;
 }
@@ -168,9 +175,9 @@
 }
 
 .discover-page .filter-suggestions button {
-  min-height: 36px;
+  min-height: 44px;
   padding: 5px 10px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-control-line);
   border-radius: var(--radius-control);
   font-size: 0.8125rem;
 }
@@ -181,8 +188,8 @@
 
 .discover-page .filter-suggestions button[aria-pressed='true'] {
   border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
+  background: var(--color-active);
+  color: var(--color-accent);
 }
 
 .discover-page .filters-footer {
@@ -212,6 +219,8 @@
 .discover-page .search-start,
 .discover-page .results-section {
   margin-top: var(--section-gap);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-line);
 }
 
 .discover-page .search-start .section-heading,
@@ -221,9 +230,6 @@
 
 .discover-page .section-heading h2 {
   color: var(--color-ink);
-  font-size: 1.375rem;
-  font-weight: 650;
-  letter-spacing: -0.024em;
 }
 
 .discover-page .results-heading > div {
@@ -284,13 +290,12 @@
   position: relative;
   min-width: 0;
   overflow: clip;
-  border: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
   border-radius: var(--radius-card);
-  background: var(--color-surface);
 }
 
 .discover-page .example-option:hover {
-  border-color: var(--color-muted);
+  background: var(--color-surface);
 }
 
 .discover-page .example-option:has(:focus-visible) {
@@ -301,7 +306,7 @@
 .discover-page .example-art .artwork {
   aspect-ratio: 460 / 215;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-control);
 }
 
 .discover-page .example-art .artwork-fallback span {
@@ -309,12 +314,12 @@
 }
 
 .discover-page .example-query {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
   width: 100%;
-  padding: 12px;
+  padding: var(--space-3) var(--space-2);
   border: 0;
   background: none;
   text-align: start;
@@ -331,29 +336,36 @@
 }
 
 .discover-page .example-query strong {
-  font-size: 1rem;
-  font-weight: 650;
-  line-height: 1.25;
-  letter-spacing: -0.015em;
+  font-size: var(--text-card-title);
+  font-weight: var(--card-title-weight);
+  line-height: 1.35;
 }
 
-.discover-page .example-summary,
-.discover-page .example-action {
+.discover-page .example-summary {
+  grid-column: 1;
+  color: var(--color-muted);
   font-size: 0.8125rem;
   line-height: 1.4;
 }
 
-.discover-page .example-summary {
+.discover-page .example-action {
+  grid-column: 2;
+  grid-row: 1 / span 2;
   color: var(--color-muted);
 }
 
-.discover-page .example-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 7px;
-  color: var(--color-accent);
-  font-weight: 550;
+.discover-page .example-option:hover .example-action,
+.discover-page .example-option:has(:focus-visible) .example-action {
+  color: var(--color-ink);
+}
+
+@media (min-width: 761px) {
+  .discover-page .example-option:nth-child(n + 4) {
+    display: grid;
+    grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
+    align-items: center;
+    padding: var(--space-2);
+  }
 }
 
 @media (max-width: 760px) {
@@ -389,11 +401,6 @@
     padding: 8px 8px 8px 12px;
   }
 
-  .discover-page .search-box textarea {
-    min-width: 0;
-    height: 49px;
-  }
-
   .discover-page .search-submit {
     width: auto;
     min-height: 44px;
@@ -418,29 +425,10 @@
     gap: 10px;
   }
 
-  .discover-page .example-option {
+  .discover-page .example-option:not(:first-child) {
     display: grid;
     grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
     align-items: center;
-  }
-
-  .discover-page .example-art {
-    position: relative;
-    align-self: stretch;
-    min-height: 64px;
-    background: var(--color-elevated);
-  }
-
-  .discover-page .example-art .artwork {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    aspect-ratio: auto;
-  }
-
-  .discover-page .example-art img {
-    object-fit: cover;
   }
 
   .discover-page .example-query {
@@ -448,12 +436,9 @@
   }
 
   .discover-page .example-query strong {
-    font-size: 0.9375rem;
+    font-size: var(--text-sm);
   }
 
-  .discover-page .example-action {
-    margin-top: 3px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

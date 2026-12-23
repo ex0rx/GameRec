@@ -12,7 +12,7 @@ import {
 } from 'react-router-dom'
 import type { CurrentUser } from '../../api/types'
 import { ErrorState } from '../../components/States'
-import { myLibraryPath, readLibraryPage, validLibrarySteamId } from '../library/libraryState'
+import { myLibraryPath, readLibraryFilters, readLibraryPage, validLibrarySteamId } from '../library/libraryState'
 import { useCurrentUser } from './useCurrentUser'
 import { SignInLink } from './SignInLink'
 import { consumeLoginDestination } from './authNavigation'
@@ -21,7 +21,6 @@ export function RequireAuth({ publicFallback }: { publicFallback?: ReactNode }) 
   const currentUser = useCurrentUser()
   const signingOut = useIsMutating({ mutationKey: ['auth-logout'] }) > 0
   const checking = signingOut || currentUser.isPending || currentUser.isFetching
-  if (publicFallback && (checking || currentUser.isError || !currentUser.data)) return publicFallback
   if (checking) {
     return (
       <section className="feedback-state auth-state" role="status" aria-label="Checking your Steam session">
@@ -29,6 +28,7 @@ export function RequireAuth({ publicFallback }: { publicFallback?: ReactNode }) 
       </section>
     )
   }
+  if (publicFallback && !currentUser.data) return publicFallback
   if (currentUser.isError) {
     return (
       <section className="auth-state">
@@ -58,7 +58,7 @@ export function LegacyLibraryRoute() {
   const { steamid64 } = useParams()
   const [params] = useSearchParams()
   if (validLibrarySteamId(steamid64) && steamid64 === user.steamid64) {
-    return <Navigate to={myLibraryPath(readLibraryPage(params))} replace />
+    return <Navigate to={myLibraryPath(readLibraryPage(params), readLibraryFilters(params))} replace />
   }
   return (
     <section className="feedback-state auth-state" aria-labelledby="legacy-library-heading">

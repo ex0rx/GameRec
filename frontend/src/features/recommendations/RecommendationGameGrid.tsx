@@ -29,6 +29,7 @@ export function RecommendationGameGrid({
               key={game.steam_app_id}
               game={game}
               position={index + 1}
+              showRank={index < 3}
               showPreviewFacts={showPreviewFacts && index < 3}
               onExplain={(trigger) => setSelection({ game, trigger, explainImmediately: true, open: true })}
             />

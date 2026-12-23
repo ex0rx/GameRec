@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-23T03:25:42+00:00",
+  "title": "Design System: GameRec",
+  "extensions": {
+    "colorMeta": {
+      "accent": {
+        "role": "primary",
+        "displayName": "Lime",
+        "canonical": "#BDEB77",
+        "tonalRamp": [
+          "#1e2713",
+          "#344520",
+          "#536936",
+          "#7c9a50",
+          "#9ac35f",
+          "#bdeb77",
+          "#d3f2a8",
+          "#edf9d9"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "heading": {
+        "displayName": "Heading",
+        "purpose": "Newsreader for editorial page and section headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Inter for game details, summaries, and prose."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Inter for interactive controls."
+      }
+    },
+    "shadows": [
+      {
+        "name": "title-suggestions",
+        "value": "0 12px 32px rgb(0 0 0 / 25%)",
+        "purpose": "Separate the suggestions popup from the underlying content."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control-transition",
+        "value": "180ms ease-out",
+        "purpose": "Show interactive colour and border changes."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact-navigation",
+        "value": "900px"
+      },
+      {
+        "name": "single-column",
+        "value": "560px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Submit a search.",
+      "html": "<button class=\"ds-button\">Search</button>",
+      "css": ".ds-button{min-height:44px;padding:10px 16px;border:1px solid transparent;border-radius:8px;font:600 .875rem Inter,sans-serif}.ds-button{background:#bdeb77;color:#17200d}.ds-button:hover,.ds-button:active{background:#d0f49b}:focus-visible{outline:2px solid #bdeb77;outline-offset:4px}"
+    },
+    {
+      "name": "Secondary button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Refresh stored information.",
+      "html": "<button class=\"ds-button\">Refresh</button>",
+      "css": ".ds-button{min-height:44px;padding:10px 16px;border:1px solid transparent;border-radius:8px;font:600 .875rem Inter,sans-serif}.ds-button{background:#191c1a;color:#edefe9;border-color:#758176}.ds-button:hover,.ds-button:active{background:#222823;border-color:#a4aca1}:focus-visible{outline:2px solid #bdeb77;outline-offset:4px}"
+    },
+    {
+      "name": "Search field",
+      "kind": "input",
+      "refersTo": "search-input",
+      "description": "Enter a description.",
+      "html": "<input class=\"ds-search\" aria-label=\"What would you like to play?\" placeholder=\"A story-rich RPG…\">",
+      "css": ".ds-search{min-height:44px;padding:0 12px;background:#191c1a;border:1px solid #758176;border-radius:12px;color:#edefe9}.ds-search::placeholder{color:#a4aca1}.ds-search:hover,.ds-search:active{border-color:#bdeb77}:focus-visible{outline:2px solid #bdeb77;outline-offset:4px}"
+    },
+    {
+      "name": "Active navigation",
+      "kind": "nav",
+      "description": "Show the current destination.",
+      "html": "<a href=\"#discover\" class=\"ds-link\" aria-current=\"page\">Discover</a>",
+      "css": ".ds-link{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;background:color-mix(in srgb,#bdeb77 10%,#191c1a);color:#bdeb77;text-decoration:none}.ds-link:hover,.ds-link:active{text-decoration:underline}:focus-visible{outline:2px solid #bdeb77;outline-offset:4px}"
+    },
+    {
+      "name": "Cover fallback",
+      "kind": "card",
+      "refersTo": "game-cover",
+      "description": "Maintain the Steam cover ratio when artwork is unavailable.",
+      "html": "<div class=\"ds-cover\">Artwork unavailable</div>",
+      "css": ".ds-cover{display:grid;place-content:center;width:100%;max-width:280px;aspect-ratio:460/215;background:#191c1a;border-radius:12px;color:#a4aca1}:focus-visible{outline:2px solid #bdeb77;outline-offset:4px}"
+    }
+  ],
+  "narrative": {
+    "overview": "GameRec treats Steam artwork as the visual focus. The surrounding interface uses a dark olive gradient, editorial headings, and quiet dividers. Home and Discover bring the natural-language search action into the first viewport. Artwork, title, context, and actions follow a consistent reading order.",
+    "dos": [
+      "Do keep critical actions visible with their existing labels.",
+      "Do use stored facts and preserve the artwork fallback."
+    ],
+    "donts": [
+      "Don't add ornamental badges or unsupported match scores.",
+      "Don't use accent fills for inactive navigation."
+    ]
+  }
+}

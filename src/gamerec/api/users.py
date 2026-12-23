@@ -1,5 +1,5 @@
 import logging
-from typing import Annotated
+from typing import Annotated, Literal
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
@@ -136,6 +136,9 @@ async def get_user_library_endpoint(
     current_user: Annotated[User, Depends(get_current_user)],
     limit: Annotated[int, Query(gt=0, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
+    min_playtime_minutes: Annotated[int | None, Query(ge=0, le=2_147_483_647)] = None,
+    preference: Annotated[Literal["liked", "disliked"] | None, Query()] = None,
+    played_recently: Annotated[bool, Query()] = False,
 ) -> UserLibraryResponse:
     require_account_owner(current_user.steamid64, steamid64)
     try:
@@ -144,6 +147,9 @@ async def get_user_library_endpoint(
             steamid64=current_user.steamid64,
             limit=limit,
             offset=offset,
+            min_playtime_minutes=min_playtime_minutes,
+            preference=preference,
+            played_recently=played_recently,
         )
     except (SQLAlchemyError, OSError) as exc:
         raise account_storage_error(exc) from None

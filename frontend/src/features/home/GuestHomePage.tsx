@@ -4,6 +4,7 @@ import { Artwork } from '../../components/Artwork'
 import { SignInLink } from '../auth/SignInLink'
 import { discoverSearchEnabled } from '../discovery/discoverSearchEnabled'
 import { GameDetailsLink } from '../games/GameDetailsLink'
+import { HomeSearch } from './HomeSearch'
 import './home.css'
 
 const featuredGames = [
@@ -19,10 +20,14 @@ export function GuestHomePage() {
       <section className="guest-home-intro" aria-labelledby="guest-home-heading">
         <div className="page-heading">
           <h1 id="guest-home-heading">Find your next game</h1>
-          <p>Explore the Steam catalogue and sign in for recommendations based on the games you play.</p>
+          <p>
+            {discoverSearchEnabled && 'Describe what you feel like playing. '}
+            Sign in for picks based on the games you play on Steam.
+          </p>
+          <HomeSearch />
           <div className="guest-home-actions">
             {discoverSearchEnabled && (
-              <Link className="button primary" to="/discover">
+              <Link className="guest-browse-link" to="/discover">
                 Browse games <ArrowRight size={16} aria-hidden="true" />
               </Link>
             )}

@@ -66,6 +66,16 @@ test('previews real facts for at most the first three matches and offers one det
   await page.goto('/recommendations')
   const cards = page.getByRole('article')
   await expect(cards).toHaveCount(5)
+  await expect(page.locator('.recommendation-rank')).toHaveText(['1', '2', '3'])
+  for (const [index, card] of (await cards.all()).entries()) {
+    const rank = card.locator('.recommendation-rank')
+    if (index < 3) {
+      await expect(rank).toBeVisible()
+      await expect(rank).toHaveText(String(index + 1))
+    } else {
+      await expect(rank).toHaveCount(0)
+    }
+  }
   await expect.poll(() => requestedIds.toSorted()).toEqual(
     suggestions.slice(0, 3).map((entry) => entry.steam_app_id),
   )
@@ -75,6 +85,19 @@ test('previews real facts for at most the first three matches and offers one det
   await expect(cards.nth(3).locator('.catalogue-card-facts')).toHaveCount(0)
   await expect(cards.first().locator('a[href="/games/20"]')).toHaveCount(1)
   await expect(cards.first().getByRole('link', { name: 'View Suggestion 1 on Steam' })).toHaveText('Steam')
+  const firstCard = cards.first()
+  const cover = (await firstCard.locator('.catalogue-card-cover').boundingBox())!
+  const medal = (await firstCard.locator('.recommendation-rank').boundingBox())!
+  expect(medal.y).toBeCloseTo(cover.y, 0)
+  expect(cover.x + cover.width - medal.x - medal.width).toBeCloseTo(8, 0)
+  const explanation = (await firstCard.getByRole('button', { name: 'Why this game?' }).boundingBox())!
+  const steam = (await firstCard.getByRole('link', { name: 'View Suggestion 1 on Steam' }).boundingBox())!
+  expect(steam.y).toBeGreaterThanOrEqual(explanation.y + explanation.height)
+  expect(steam.y - explanation.y).toBeLessThanOrEqual(28)
+  expect(steam.height).toBeGreaterThanOrEqual(24)
+  const bookmark = firstCard.getByRole('button', { name: 'Save Suggestion 1' })
+  await expect(bookmark.locator('svg')).toHaveCSS('width', '24px')
+  expect((await bookmark.boundingBox())!.width).toBeGreaterThanOrEqual(44)
 })
 
 test('valid string ID renders server order and sparse metadata without automatic explanations', async ({

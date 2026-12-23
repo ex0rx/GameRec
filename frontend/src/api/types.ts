@@ -100,7 +100,13 @@ export interface RecommendationExplanationResponse {
   related_games: { steam_app_id: number; name: string | null }[]
 }
 
-export interface LibraryOptions {
+export interface LibraryFilters {
+  minPlaytimeMinutes?: number
+  preference?: 'liked' | 'disliked'
+  playedRecently?: boolean
+}
+
+export interface LibraryOptions extends LibraryFilters {
   limit?: number
   offset?: number
 }

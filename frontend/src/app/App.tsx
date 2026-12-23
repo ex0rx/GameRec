@@ -41,11 +41,21 @@ export function App() {
         Skip to content
       </a>
       <aside className="sidebar">
-        <Link to="/" className="brand" aria-label="GameRec home">
-          <span className="brand-mark" aria-hidden="true">
-            g<span>.</span>
-          </span>
-          <span>GameRec</span>
+        <Link to="/" className="brand" aria-label="gamerec home">
+          <svg
+            className="brand-crest"
+            viewBox="0 0 28 41"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.65"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M10 7Q6 9 2 9v8c0 6 4 10 10 13M18 7q4 2 8 2v8c0 6-4 10-10 13" />
+            <path d="M12 33V8l2-6 2 6v25M8 31q0 2 2 2h8q2 0 2-2m-6 2v6" />
+          </svg>
+          <span><span className="brand-accent">g</span>ame<span className="brand-accent">r</span>ec</span>
         </Link>
         <AccountControl />
         <nav aria-label="Primary navigation" className="primary-nav">

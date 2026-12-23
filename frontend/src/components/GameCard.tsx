@@ -13,6 +13,7 @@ export interface CardGame {
 interface Props {
   game: CardGame
   position: number
+  showRank?: boolean
   showPreviewFacts?: boolean
   matchedTags?: string[]
   onExplain?: (trigger: HTMLElement) => void
@@ -28,10 +29,11 @@ function CardPreviewFacts({ appId }: { appId: number }) {
   return facts.length > 0 ? <p className="catalogue-card-facts">{facts.join(' · ')}</p> : null
 }
 
-export function GameCard({ game, position, showPreviewFacts = false, matchedTags, onExplain }: Props) {
+export function GameCard({ game, position, showRank, showPreviewFacts = false, matchedTags, onExplain }: Props) {
   const title = game.name?.trim() || `Steam app ${game.steam_app_id}`
   return (
     <article className="game-card catalogue-card">
+      {showRank && <span className="sr-only">Recommendation rank </span>}
       <span className="result-position sr-only">{String(position).padStart(2, '0')}</span>
       <GameDetailsLink
         className="catalogue-card-link"
@@ -40,6 +42,17 @@ export function GameCard({ game, position, showPreviewFacts = false, matchedTags
       >
         <div className="catalogue-card-cover">
           <Artwork appId={game.steam_app_id} name={title} />
+          {showRank && (
+            <span className="recommendation-rank" data-rank={position} aria-hidden="true">
+              <svg viewBox="0 0 36 44">
+                <path className="rank-ribbon" d="M10 0h16v21H10z" />
+                <path className="rank-ribbon-seams" d="M14 0v18m8-18v18" />
+                <circle className="rank-medallion-outline" cx="18" cy="28" r="14" />
+                <circle className="rank-medallion" cx="18" cy="28" r="12" />
+                <text x="18" y="28" textAnchor="middle" dominantBaseline="central">{position}</text>
+              </svg>
+            </span>
+          )}
         </div>
         <div className="game-title-row">
           <h3>{title}</h3>
@@ -63,7 +76,7 @@ export function GameCard({ game, position, showPreviewFacts = false, matchedTags
           rel="noreferrer"
           aria-label={`View ${title} on Steam`}
         >
-          Steam <ArrowUpRight size={16} aria-hidden="true" />
+          <ArrowUpRight size={16} aria-hidden="true" /> Steam
         </a>
         <SaveGameControl appId={game.steam_app_id} title={title} />
       </div>

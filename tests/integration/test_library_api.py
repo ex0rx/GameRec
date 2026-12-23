@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 import pytest
 
 from gamerec.models import User
+from gamerec.models.user_game_preference import UserGamePreference
 from gamerec.services.steam_library import save_steam_library
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration]
@@ -94,3 +95,62 @@ async def test_anonymous_and_existing_empty_user_are_distinct(
         "offset": 0,
         "library_last_synced_at": None,
     }
+
+
+async def test_filters_match_before_pagination_and_keep_preference_owner_scope(
+    pg_sessions, pg_client, authenticate_pg_client
+):
+    games = [
+        {
+            "steam_app_id": app_id,
+            "name": f"Game {app_id}",
+            "playtime_forever_minutes": {1: None, 2: 599}.get(app_id, 600),
+            "playtime_2weeks_minutes": {3: None, 4: 0}.get(app_id, 1),
+        }
+        for app_id in range(1, 66)
+    ]
+    async with pg_sessions() as db:
+        await save_steam_library(db, USER_A, games)
+    async with pg_sessions() as db:
+        await save_steam_library(db, USER_B, games)
+        db.add_all(
+            [
+                UserGamePreference(
+                    steamid64=USER_A,
+                    steam_app_id=app_id,
+                    preference={5: "disliked", 7: "neutral"}.get(app_id, "liked"),
+                )
+                for app_id in range(1, 66)
+                if app_id != 6
+            ]
+        )
+        db.add(UserGamePreference(steamid64=USER_B, steam_app_id=6, preference="liked"))
+        await db.commit()
+
+    await authenticate_pg_client(USER_A)
+    path = f"/users/{USER_A}/library"
+    combined = {
+        "min_playtime_minutes": 600,
+        "preference": "liked",
+        "played_recently": "true",
+    }
+    for params, expected, total in [
+        ({"min_playtime_minutes": 600}, list(range(3, 53)), 63),
+        ({"played_recently": "true"}, [1, 2, *range(5, 53)], 63),
+        ({"preference": "disliked"}, [5], 1),
+        (combined, list(range(8, 58)), 58),
+        (combined | {"offset": 50}, list(range(58, 66)), 58),
+        (combined | {"min_playtime_minutes": 601}, [], 0),
+    ]:
+        response = await pg_client.get(path, params=params)
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["total_games"] == total
+        assert [row["steam_app_id"] for row in payload["games"]] == expected
+
+    denied = await pg_client.get(f"/users/{USER_B}/library", params=combined)
+    assert denied.status_code == 403
+    await authenticate_pg_client(USER_B)
+    body = (await pg_client.get(f"/users/{USER_B}/library", params=combined)).json()
+    assert body["total_games"] == 1
+    assert [row["steam_app_id"] for row in body["games"]] == [6]

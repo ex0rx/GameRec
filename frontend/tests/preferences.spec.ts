@@ -30,12 +30,14 @@ async function savedLibrary(page: Page, initial: GamePreference | null = null) {
   let preference = initial
   const writes: { method: string; id: string; appId: number; value: unknown }[] = []
   await page.route(libraryRoute, (route) => {
-    const id = new URL(route.request().url()).pathname.split('/')[3]
+    const url = new URL(route.request().url())
+    const id = url.pathname.split('/')[3]
+    const filter = url.searchParams.get('preference')
+    const games = libraryGames
+      .map((game) => (game.steam_app_id === 40 ? { ...game, preference } : game))
+      .filter((game) => !filter || game.preference === filter)
     return route.fulfill({
-      json: libraryResponse(
-        libraryGames.map((game) => (game.steam_app_id === 40 ? { ...game, preference } : game)),
-        { steamId: id, preferencesAllowed: true },
-      ),
+      json: libraryResponse(games, { steamId: id, preferencesAllowed: true }),
     })
   })
   await page.route(preferenceRoute, (route) => {
@@ -123,6 +125,18 @@ test('legacy neutral is preserved until explicitly cleared', async ({ page }) =>
   await expect(row(page)).toContainText('Unrated')
   await expect(like(page)).toBeFocused()
   expect(writes).toEqual([{ method: 'DELETE', id: USER_A, appId: 40, value: null }])
+})
+
+test('changing a preference refreshes the matching rows and filtered total', async ({ page }) => {
+  await savedLibrary(page, 'liked')
+  await page.goto('/library?preference=liked')
+  await expect(page.getByText('1 matching game')).toBeVisible()
+  await dislike(page).click()
+  await expect(page.getByRole('heading', { name: 'No games match these filters' })).toBeVisible()
+  await expect(row(page)).toHaveCount(0)
+  await page.getByLabel('Preference', { exact: true }).selectOption('disliked')
+  await expect(page.getByText('1 matching game')).toBeVisible()
+  await expect(dislike(page)).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('pending writes retain confirmed state and block duplicates after leaving and returning', async ({

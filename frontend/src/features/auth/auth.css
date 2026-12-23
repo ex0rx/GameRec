@@ -45,12 +45,13 @@
   white-space: normal;
 }
 .auth-state {
-  padding: 48px 24px;
+  max-width: var(--content-width);
+  margin-inline: auto;
+  padding: var(--section-gap) var(--content-gutter);
 }
 .auth-state h1 {
   margin: 0;
-  font-size: 28px;
-  font-weight: 550;
+  font-size: 2rem;
   letter-spacing: -0.7px;
 }
 @media (max-width: 900px) {
@@ -75,6 +76,19 @@
     gap: 2px;
     text-align: right;
   }
+  .account-control:has(.account-status) {
+    flex-flow: row wrap;
+    justify-content: flex-end;
+    align-items: center;
+    column-gap: var(--space-2);
+  }
+  .account-control .account-action {
+    flex-shrink: 0;
+    margin: 0;
+  }
+  .account-control .account-error {
+    flex-basis: 100%;
+  }
   .primary-nav {
     grid-column: 1 / -1;
   }
@@ -88,6 +102,9 @@
   }
   .account-status svg {
     display: none;
+  }
+  .account-status {
+    max-width: 75px;
   }
   .account-sign-in {
     padding-inline: 10px;

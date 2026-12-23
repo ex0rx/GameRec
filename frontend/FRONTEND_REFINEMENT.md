@@ -1,5 +1,38 @@
 # GameRec frontend refinement
 
+## Artwork-led redesign
+
+GameRec uses a near-black green palette with a soft olive gradient, restrained
+lime accents, Newsreader headings, and Inter interface text. The shared tokens and
+component rules are recorded in [DESIGN.md](../DESIGN.md).
+
+- Home submits natural-language searches through Discover. Guest Home pairs the
+  search with featured Steam artwork. Signed-in Home places recommendations
+  before the library summary.
+- Discover starts with its search form and keeps filters in a separate
+  expandable panel. Larger example covers lead the prompt list, with compact
+  examples below. Results and recommendations share artwork-led cards.
+- Game details pair a larger cover with their primary actions and keep
+  descriptions, stored facts, and personal context in separate reading sections.
+  Library and Saved Games share cover and title rows.
+
+The baseline passed 262 browser tests. The redesigned frontend passed 264
+browser tests plus seven production-preview tests across the standard and
+paused Discover builds. A real public search through the local proxy returned
+20 results and opened the first game's details. Signed-in browser checks used
+synthetic sessions.
+
+Chromium rendered the pages at 320, 390, 820, and 1440 px. The visual pass
+covered open filters, explanations, loading, empty results, errors, and the
+sign-in gate. It verified two lines of submitted query text, visible focus on
+an invalid query, the bundled display font, and absence of horizontal overflow.
+Screenshots are under `frontend/live-results/redesign/`. The Impeccable
+launcher could not initialise its engine cache, so the review used the skill's
+guidance and direct Chromium captures. The independent follow-up review
+approved the recaptured layouts after the fixes.
+
+## Earlier refinement
+
 15 December 2026
 
 ## Audit priorities

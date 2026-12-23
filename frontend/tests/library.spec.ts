@@ -140,6 +140,67 @@ test('pagination, partial final page, reload and browser history restore URL sta
   await expect(rows(page)).toHaveCount(50)
 })
 
+test('library filters reset the page and persist through pagination and reload', async ({ page }) => {
+  let releaseFilteredPage!: () => void
+  const pendingFilteredPage = new Promise<void>((resolve) => { releaseFilteredPage = resolve })
+  const games = pagedLibraryGames.map((entry, index) => ({
+    ...entry,
+    playtime_forever_minutes: index < 10 ? 60 : 1200,
+    playtime_2weeks_minutes: index < 10 ? null : 15,
+    preference: index < 10 ? 'disliked' as const : 'liked' as const,
+  }))
+  await page.route(libraryRoute, async (route) => {
+    const params = new URL(route.request().url()).searchParams
+    const offset = Number(params.get('offset'))
+    const minimum = Number(params.get('min_playtime_minutes'))
+    const preference = params.get('preference')
+    const recent = params.get('played_recently') === 'true'
+    if (minimum && !preference) await pendingFilteredPage
+    const matches = games.filter((game) => game.playtime_forever_minutes >= minimum &&
+      (!preference || game.preference === preference) &&
+      (!recent || (game.playtime_2weeks_minutes ?? 0) > 0))
+    return route.fulfill({
+      json: libraryResponse(matches.slice(offset, offset + 50), { total: matches.length, offset, syncAllowed: true }),
+    })
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/library?page=2')
+  await expect(rows(page)).toHaveCount(15)
+  const filters = page.getByRole('group', { name: 'Filter library' })
+  const sync = page.getByRole('button', { name: 'Sync Library', exact: true })
+  expect((await sync.boundingBox())!.y).toBeLessThan((await filters.boundingBox())!.y)
+  await filters.getByLabel('Lifetime playtime').selectOption('600')
+  await expect(page).toHaveURL('/library?min_playtime_minutes=600')
+  await expect(page.getByRole('status', { name: 'Loading library' })).toBeVisible()
+  await expect(sync).toBeVisible()
+  await expect(rows(page)).toHaveCount(0)
+  releaseFilteredPage()
+  await expect(rows(page)).toHaveCount(50)
+  await filters.getByLabel('Preference').selectOption('liked')
+  await expect(page).toHaveURL('/library?min_playtime_minutes=600&preference=liked')
+  const recent = filters.getByRole('checkbox', { name: 'Played in the past 2 weeks' })
+  await recent.click()
+  const combined = 'min_playtime_minutes=600&preference=liked&played_recently=true'
+  await expect(page).toHaveURL(`/library?${combined}`)
+  await expect(recent).toBeChecked()
+  await expect(page.getByText('55 matching games')).toBeVisible()
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(page).toHaveURL(`/library?page=2&${combined}`)
+  await expect(rows(page)).toHaveCount(5)
+  await expect(page.getByText('51–55 of 55 games')).toBeVisible()
+  await page.reload()
+  await expect(rows(page)).toHaveCount(5)
+  await expect(filters.getByLabel('Preference')).toHaveValue('liked')
+  await expect(filters.getByRole('checkbox')).toBeChecked()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+
+  await filters.getByLabel('Preference').selectOption('disliked')
+  await expect(page.getByRole('heading', { name: 'No games match these filters' })).toBeVisible()
+  await page.getByRole('link', { name: 'Show all stored games' }).click()
+  await expect(page).toHaveURL('/library')
+  await expect(rows(page)).toHaveCount(50)
+})
+
 test('malformed and unsafe page parameters request the first page', async ({ page }) => {
   for (const value of ['0', '-1', 'abc', '1.5', '9007199254740991', '999999999999999999999']) {
     const pending = page.waitForRequest(libraryRoute)

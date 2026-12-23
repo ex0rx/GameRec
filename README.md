@@ -305,8 +305,8 @@ an explicit action available to an authenticated owner in all builds.
 docker compose --profile frontend up -d --build api frontend
 ```
 
-The normal route is `/library`, with optional `?page=2`. Reload and Back/Forward
-preserve pagination without putting an account ID in the page URL. Legacy
+The normal route is `/library`, with optional filters and `page`. Reload and
+Back/Forward preserve the view without putting an account ID in the page URL. Legacy
 `/library/:steamid64` links only redirect when they match the verified owner;
 other/invalid IDs show Library unavailable and do not request that account's data.
 
@@ -314,10 +314,11 @@ other/invalid IDs show Library unavailable and do not request that account's dat
 
 `getSteamLibrary(steamId, options?, signal?)` uses the existing
 `GET /users/{steamid64}/library?limit=50&offset=0` endpoint through the central
-client. Options contain optional `limit` and `offset`. `useSteamLibrary` keys
-include the trimmed ID, limit and offset, forward cancellation and inherit
-existing retry/refetch defaults. Data from another identity or page is not used
-as placeholder content.
+client. The optional query parameters `min_playtime_minutes`,
+`preference=liked|disliked` and `played_recently=true` combine before pagination.
+Recent play requires a positive stored two-week playtime. `total_games` counts
+matching records when filters are present. The library query key includes the
+verified account, filters, and pagination. Changing a filter returns to page one.
 
 The wire types preserve `steamid64`, `total_games`, `limit`, `offset`, nullable
 `library_last_synced_at`, and each game's ID, name and two nullable playtime
@@ -330,12 +331,11 @@ No genres, reviews, dates, scores or library-wide playtime total are invented.
 - Unknown lifetime playtime reads **Playtime unavailable**. Unknown recent
   playtime is omitted; recorded recent values are labelled **Past 2 weeks**.
   Playtime reflects the last stored sync, not a live Steam update.
-- The compact overview shows the actual stored-game count and last sync in UTC.
+- The compact overview shows the stored or matching count and last sync in UTC.
   A null timestamp reads **Sync time unavailable**.
 - Pages contain 50 games. Previous/Next and ranges use response pagination and
   the actual returned count. Malformed/unsafe page parameters resolve to page 1;
-  an out-of-range page offers a return to the first page. No whole-library fetch,
-  client-side sorting or filtering is added.
+  an out-of-range page offers a return to the first page with filters preserved.
 - No-ID, loading, unknown stored user (404), empty storage, network/server failure
   and explicit retry states are distinct. Empty storage does not establish that
   the Steam account has no games.

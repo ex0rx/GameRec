@@ -1,6 +1,6 @@
 import { useMutation, useMutationState, useQueryClient } from '@tanstack/react-query'
 import { updateGamePreference } from '../../api/client'
-import type { GameLibraryContext, GamePreference, LibraryResponse } from '../../api/types'
+import type { GameLibraryContext, GamePreference, LibraryOptions, LibraryResponse } from '../../api/types'
 import { validLibrarySteamId } from './libraryState'
 import { isCurrentSession, privateRequest, readSessionGeneration } from '../auth/sessionCache'
 import { resetRecommendationExplanations } from '../recommendations/useRecommendationExplanation'
@@ -44,7 +44,11 @@ export function useUpdateGamePreference(steamId: string, appId: number) {
       ])
       if (!isCurrentSession(client, original.steamId, context.generation)) return
       const preference = result ? result.preference : null
-      client.setQueriesData<LibraryResponse>({ queryKey: libraryKey }, (previous) =>
+      // Preference-filtered pages need a fresh count and page from the server.
+      client.setQueriesData<LibraryResponse>({
+        queryKey: libraryKey,
+        predicate: (query) => !(query.queryKey[2] as LibraryOptions | undefined)?.preference,
+      }, (previous) =>
         previous
           ? {
               ...previous,

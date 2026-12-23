@@ -2,7 +2,7 @@
   position: sticky;
   top: 0;
   z-index: 30;
-  background: var(--color-canvas);
+  background: var(--canvas-wash), var(--color-canvas);
 }
 .global-search {
   position: relative;
@@ -16,7 +16,7 @@
   min-height: 44px;
   padding: 0 12px;
   color: var(--color-muted);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-control-line);
   border-radius: var(--radius-control);
   background: var(--color-surface);
 }
@@ -83,7 +83,7 @@
   padding: 8px;
   border-radius: var(--radius-control);
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 .global-search-option[aria-selected='true'] {
   background: var(--color-elevated);
@@ -113,7 +113,7 @@
   padding: 14px;
   text-align: left;
   border-top: 1px solid var(--color-line);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .global-semantic-action:hover:not(:disabled) {
   background: var(--color-elevated);
@@ -138,9 +138,6 @@
   .global-page-header {
     height: 56px;
     padding-inline: 20px;
-  }
-  .global-page-header .breadcrumb {
-    display: none;
   }
   .global-search {
     width: 100%;

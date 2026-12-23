@@ -15,6 +15,10 @@ test('paused Discover skips saved queries and keeps keyboard title search', asyn
     route.fulfill({ json: { suggestions: [{ steam_app_id: 1091500, name: 'Cyberpunk 2077' }] } }),
   )
 
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Find your next game' })).toBeVisible()
+  await expect(page.getByLabel('What would you like to play?')).toHaveCount(0)
+
   const savedSearch = '/discover?query=story+driven+RPG'
   await page.goto(savedSearch)
   const navigation = page.getByRole('navigation', { name: 'Primary navigation' })

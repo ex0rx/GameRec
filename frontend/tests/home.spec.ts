@@ -70,12 +70,13 @@ test('signed-in root shows a generic greeting, compact real summary and six orde
   })
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Welcome back', exact: true })).toBeVisible()
-  await expect(page.getByText('Your games, and what to play next.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'What would you like to play?' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(librarySection(page)).toContainText('65')
   await expect(librarySection(page).locator('time')).toHaveAttribute('dateTime', '2026-11-12T04:30:00Z')
   await expect(librarySection(page)).toContainText(/12 Nov 2026.*04:30.*UTC/)
   await expect(cards(page)).toHaveCount(6)
+  await expect(page.locator('.recommendation-rank')).toHaveText(['1', '2', '3'])
   await expect(page.locator('.game-title-row h3')).toHaveText([
     'Suggested A 1', 'Steam app 302', 'Suggested A 3', 'Suggested A 4', 'Suggested A 5', 'Suggested A 6',
   ])
@@ -105,6 +106,23 @@ test('guest Home and Discover are separate pages without private reads', async (
   expect(data.reads).toEqual([])
   expect(data.requests).toEqual([])
 })
+
+for (const signedIn of [false, true]) {
+  test(`Home submits a description through Discover (${signedIn ? 'signed in' : 'guest'})`, async ({ page }) => {
+    const data = await setup(page)
+    if (!signedIn) data.session.steamId = null
+    await page.route('**/api/search/games?**', (route) => route.fulfill({
+      json: { query: 'Story-rich co-op', total: 1, limit: 20, games: [game] },
+    }))
+    await page.goto('/')
+    const input = page.getByRole('textbox', { name: 'What would you like to play?' })
+    await input.fill('  Story-rich co-op  ')
+    await input.press('Enter')
+    await expect(page).toHaveURL('/discover?query=Story-rich+co-op&limit=20')
+    await expect(input).toHaveValue('Story-rich co-op')
+    await expect(page.getByRole('heading', { name: game.name, exact: true })).toBeVisible()
+  })
+}
 
 for (const path of ['/', '/discover']) {
   test(`sign-in from ${path} returns to the signed-in dashboard`, async ({ page }) => {
@@ -151,7 +169,8 @@ test('authentication loading and retryable outages never expose Home data', asyn
   })
   await page.goto('/')
   const guestHeading = page.getByRole('heading', { name: 'Find your next game' })
-  await expect(guestHeading).toBeVisible()
+  await expect(page.getByRole('status', { name: 'Checking your Steam session' })).toBeVisible()
+  await expect(guestHeading).toHaveCount(0)
   expect(data.reads).toEqual([])
   expect(data.requests).toEqual([])
   pending.release()
@@ -160,6 +179,27 @@ test('authentication loading and retryable outages never expose Home data', asyn
   await expect(cards(page)).toHaveCount(0)
   recovered = true
   await page.getByRole('button', { name: /Try again|Retry sign-in status/ }).first().click()
+  await expect(cards(page)).toHaveCount(6)
+})
+
+test('signed-in navigation to Home never shows guest Home during session revalidation', async ({ page }) => {
+  await setup(page)
+  await page.goto('/discover')
+  await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible()
+
+  const pending = deferred()
+  await page.route('**/api/auth/me', async (route) => {
+    await pending.held
+    await route.fulfill({ json: { steamid64: USER_A } })
+  })
+  await page.getByRole('link', { name: 'Home', exact: true }).click()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('status', { name: 'Checking your Steam session' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Find your next game' })).toHaveCount(0)
+  await expect(cards(page)).toHaveCount(0)
+  pending.release()
+
+  await expect(page.getByRole('heading', { name: 'Welcome back', exact: true })).toBeVisible()
   await expect(cards(page)).toHaveCount(6)
 })
 

@@ -18,6 +18,11 @@ from gamerec.main import app
 pytestmark = pytest.mark.asyncio
 USER_A = "76561190000000001"
 USER_B = "76561190000000002"
+DEFAULT_FILTERS = {
+    "min_playtime_minutes": None,
+    "preference": None,
+    "played_recently": False,
+}
 
 
 def game(appid):
@@ -73,7 +78,8 @@ async def test_pagination_returns_remaining_games_without_page_overlap(
 ):
     games = [game(appid) for appid in range(1, 66)]
 
-    async def paginated_response(*, db, steamid64, limit, offset):
+    async def paginated_response(*, db, steamid64, limit, offset, **filters):
+        assert filters == DEFAULT_FILTERS
         return library(steamid64, games, limit=limit, offset=offset)
 
     library_service.side_effect = paginated_response
@@ -91,8 +97,8 @@ async def test_pagination_returns_remaining_games_without_page_overlap(
         g["steam_app_id"] for g in second_page["games"]
     )
     assert library_service.await_args_list == [
-        call(db=fake_db, steamid64=USER_A, limit=50, offset=0),
-        call(db=fake_db, steamid64=USER_A, limit=50, offset=50),
+        call(db=fake_db, steamid64=USER_A, limit=50, offset=0, **DEFAULT_FILTERS),
+        call(db=fake_db, steamid64=USER_A, limit=50, offset=50, **DEFAULT_FILTERS),
     ]
 
 
@@ -104,7 +110,7 @@ async def test_unknown_user_returns_404(client, library_service, fake_db):
         "detail": {"code": "user_not_found", "message": "Stored user not found."},
     }
     library_service.assert_awaited_once_with(
-        db=fake_db, steamid64=USER_A, limit=50, offset=0
+        db=fake_db, steamid64=USER_A, limit=50, offset=0, **DEFAULT_FILTERS
     )
 
 
@@ -135,7 +141,8 @@ async def test_user_id_is_forwarded_and_libraries_remain_separate(
 ):
     libraries = {USER_A: [game(10)], USER_B: [game(20), game(30)]}
 
-    async def user_response(*, db, steamid64, limit, offset):
+    async def user_response(*, db, steamid64, limit, offset, **filters):
+        assert filters == DEFAULT_FILTERS
         return library(steamid64, libraries[steamid64], limit=limit, offset=offset)
 
     library_service.side_effect = user_response
@@ -145,9 +152,49 @@ async def test_user_id_is_forwarded_and_libraries_remain_separate(
         assert response.status_code == 200
         assert response.json() == library(user, libraries[user])
     assert library_service.await_args_list == [
-        call(db=fake_db, steamid64=user, limit=50, offset=0)
+        call(db=fake_db, steamid64=user, limit=50, offset=0, **DEFAULT_FILTERS)
         for user in (USER_A, USER_B, USER_A)
     ]
+
+
+async def test_library_forwards_combined_filters(client, library_service, fake_db):
+    library_service.return_value = library(games=[game(11)])
+    response = await client.get(
+        f"/users/{USER_A}/library",
+        params={
+            "min_playtime_minutes": 600,
+            "preference": "liked",
+            "played_recently": "true",
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["total_games"] == 1
+    assert response.headers["cache-control"] == "no-store"
+    library_service.assert_awaited_once_with(
+        db=fake_db,
+        steamid64=USER_A,
+        limit=50,
+        offset=0,
+        min_playtime_minutes=600,
+        preference="liked",
+        played_recently=True,
+    )
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("min_playtime_minutes", -1),
+        ("min_playtime_minutes", 2_147_483_648),
+        ("preference", "unknown"),
+        ("played_recently", "sometimes"),
+    ],
+)
+async def test_invalid_filters_are_rejected(client, library_service, field, value):
+    response = await client.get(f"/users/{USER_A}/library", params={field: value})
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["query", field]
+    library_service.assert_not_called()
 
 
 @pytest.mark.parametrize(

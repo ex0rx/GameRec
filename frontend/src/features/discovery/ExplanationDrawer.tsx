@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query'
 import * as Dialog from '@radix-ui/react-dialog'
 import { ArrowUpRight, CircleAlert, MessageSquareText, X } from 'lucide-react'
 import { explainGame, errorMessage } from '../../api/client'
+import { hostedDeployment } from '../../api/hosted'
 import type { SearchGame } from '../../api/types'
 import { Artwork } from '../../components/Artwork'
 
@@ -34,7 +35,7 @@ export function ExplanationDrawer({ game, query, explainImmediately, trigger, on
   useEffect(() => {
     // Cancel before starting during StrictMode's development-only effect replay.
     const timer = window.setTimeout(() => {
-      if (explainImmediately && !started.current) {
+      if (!hostedDeployment && explainImmediately && !started.current) {
         started.current = true
         mutate()
       }
@@ -62,14 +63,12 @@ export function ExplanationDrawer({ game, query, explainImmediately, trigger, on
           }}
         >
           <div className="drawer-top">
-            <span className="small-label">A closer look</span>
             <Dialog.Close className="icon-button" aria-label="Close game details">
               <X size={20} aria-hidden="true" />
             </Dialog.Close>
           </div>
           <Artwork appId={game.steam_app_id} name={game.name} />
           <div className="drawer-body">
-            <span className="small-label">Steam catalogue / {game.steam_app_id}</span>
             <Dialog.Title>{game.name}</Dialog.Title>
             <Dialog.Description className="drawer-description">
               Explore this result in the context of your search.
@@ -119,6 +118,9 @@ export function ExplanationDrawer({ game, query, explainImmediately, trigger, on
               ) : (
                 <div className="explanation-intro">
                   <p>Get a short explanation of how this game relates to your search.</p>
+                  {hostedDeployment && (
+                    <p>Generating an explanation sends your search terms and this game’s details to Groq.</p>
+                  )}
                   <button
                     className="button primary"
                     disabled={requested}

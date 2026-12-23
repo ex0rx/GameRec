@@ -6,3 +6,17 @@ __pycache__
 .mypy_cache
 .ruff_cache
 .env
+.env.*
+**/.env
+**/.env.*
+.aws
+.codex
+frontend/node_modules/
+frontend/dist/
+frontend/live-results/
+frontend/test-results/
+frontend/playwright-report/
+/docs/
+/tests/
+/data/
+/benchmark_results/

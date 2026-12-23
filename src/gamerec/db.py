@@ -9,7 +9,12 @@ from gamerec.core.config import settings
 
 engine = create_async_engine(
     settings.database_url,
-    echo=False,  # true for development purposes
+    hide_parameters=True,
+    **(
+        {"pool_pre_ping": True, "pool_size": 3, "max_overflow": 2, "pool_timeout": 5}
+        if settings.environment == "production"
+        else {}
+    ),
 )
 
 SessionLocal = async_sessionmaker(

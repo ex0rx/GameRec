@@ -21,15 +21,20 @@ export function ErrorState({
   )
 }
 
-export function EmptyState() {
+export function EmptyState({ onClearFilters }: { onClearFilters?: () => void }) {
   return (
     <div className="feedback-state" role="status">
       <SearchX size={28} aria-hidden="true" />
       <h2>No games found for this search</h2>
       <p>
-        Try a broader description or remove a filter. Search covers the currently indexed Steam
-        catalogue.
+        {onClearFilters ? 'Try a broader description or search again without filters.'
+          : 'Try a broader description, such as a genre or a mechanic you enjoy.'}
       </p>
+      {onClearFilters && (
+        <button className="button secondary" type="button" onClick={onClearFilters}>
+          Clear filters and retry
+        </button>
+      )}
     </div>
   )
 }
@@ -37,7 +42,7 @@ export function EmptyState() {
 export function ResultSkeleton({ label = 'Searching games' }: { label?: string }) {
   return (
     <div role="status" aria-label={label} className="results-loading">
-      <span className="sr-only">{label}…</span>
+      <p className="loading-message">{label}…</p>
       <div className="game-grid" aria-hidden="true">
         {Array.from({ length: 6 }, (_, index) => (
           <div className="game-card skeleton-card" key={index}>

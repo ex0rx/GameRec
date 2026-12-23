@@ -33,8 +33,19 @@ test('live search, artwork and explicit explanation through the frontend proxy',
   })
   expect(explanationCalls).toBe(0)
   const firstTitle = await page.locator('.game-title-row h3').first().innerText()
-  await page.getByRole('article').first().getByRole('button', { name: 'Why this game?' }).click()
-  await expect(page.locator('.explanation-output')).toBeVisible({ timeout: 200_000 })
+  const openExplanation = async () => {
+    const priorCalls = explanationCalls
+    await page.getByRole('article').first().getByRole('button', { name: 'Why this game?' }).click()
+    const drawer = page.getByRole('dialog')
+    await expect(drawer).toBeVisible()
+    if (await drawer.getByText('to Groq', { exact: false }).isVisible()) {
+      expect(explanationCalls).toBe(priorCalls)
+      await drawer.getByRole('button', { name: 'Explain this match' }).click()
+    }
+    await expect(drawer.locator('.explanation-output')).toBeVisible({ timeout: 200_000 })
+    expect(explanationCalls).toBe(priorCalls + 1)
+  }
+  await openExplanation()
   expect(explanationCalls).toBe(1)
   await page.screenshot({
     path: testInfo.outputPath('desktop-explanation.png'),
@@ -48,13 +59,14 @@ test('live search, artwork and explicit explanation through the frontend proxy',
   await page.setViewportSize({ width: 390, height: 844 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('mobile-results.png'), animations: 'disabled' })
-  await page.getByRole('article').first().getByRole('button', { name: 'Why this game?' }).click()
-  await expect(page.locator('.explanation-output')).toBeVisible({ timeout: 200_000 })
+  await openExplanation()
   await page.screenshot({
     path: testInfo.outputPath('mobile-explanation.png'),
     animations: 'disabled',
   })
-  expect(apiCalls.every((response) => response.status === 200)).toBe(true)
+  expect(apiCalls.some((response) => response.path === '/api/auth/me' && response.status === 401)).toBe(true)
+  expect(apiCalls.filter((response) => response.path !== '/api/auth/me')
+    .every((response) => response.status === 200)).toBe(true)
   const evidencePath = testInfo.outputPath('live-api-evidence.json')
   await writeFile(
     evidencePath,

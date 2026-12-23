@@ -32,10 +32,14 @@ async def get_embedding_sync_batch(
     db: AsyncSession,
     last_steam_app_id: int = 0,
     batch_size: int = 32,
+    *,
+    steam_app_ids: Sequence[int] | None = None,
 ) -> list[EmbeddingSyncRecord]:
     """Read one app-ID ordered page for the configured model and revision."""
     if batch_size <= 0:
         raise ValueError("batch_size must be a positive integer")
+    if steam_app_ids is not None and not steam_app_ids:
+        return []
 
     statement = (
         select(
@@ -55,6 +59,8 @@ async def get_embedding_sync_batch(
         .order_by(GameEmbedding.steam_app_id)
         .limit(batch_size)
     )
+    if steam_app_ids is not None:
+        statement = statement.where(GameEmbedding.steam_app_id.in_(steam_app_ids))
     # Sync only reads persisted data
     with db.no_autoflush:
         result = await db.execute(statement)

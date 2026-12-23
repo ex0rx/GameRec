@@ -1,7 +1,11 @@
 import { useMutation, useMutationState, useQueryClient } from '@tanstack/react-query'
-import { syncSteamLibrary } from '../../api/client'
+import { syncSteamLibrary, waitForHostedApi } from '../../api/client'
+import { hostedDeployment } from '../../api/hosted'
 import type { LibrarySyncResponse } from '../../api/types'
 import { validLibrarySteamId } from './libraryState'
+import { isCurrentSession, privateRequest, readSessionGeneration } from '../auth/sessionCache'
+import { resetRecommendationExplanations } from '../recommendations/useRecommendationExplanation'
+import { gameLibraryContextKey } from '../games/useGameDetails'
 
 export function librarySyncMutationKey(steamId: string) {
   return ['library-sync', steamId.trim()] as const
@@ -10,15 +14,32 @@ export function librarySyncMutationKey(steamId: string) {
 export function useSyncSteamLibrary(steamId: string) {
   const id = steamId.trim()
   const queryClient = useQueryClient()
+  const generation = readSessionGeneration(queryClient)
   const mutationKey = librarySyncMutationKey(id)
   const mutation = useMutation({
     mutationKey,
-    mutationFn: (originalId: string) => syncSteamLibrary(originalId),
+    mutationFn: async ({ steamId, generation }: { steamId: string; generation: number }) => {
+      if (hostedDeployment) await privateRequest(queryClient, steamId, generation, waitForHostedApi)
+      return privateRequest(queryClient, steamId, generation, () => syncSteamLibrary(steamId))
+    },
+    onMutate: (original) => ({ generation: original.generation }),
     retry: false,
-    onSuccess: async (_result, originalId) => {
+    onSuccess: async (_result, original, context) => {
+      const originalId = original.steamId
+      if (!isCurrentSession(queryClient, originalId, context.generation)) return
+      await resetRecommendationExplanations(queryClient, originalId,
+        () => isCurrentSession(queryClient, originalId, context.generation))
+      if (!isCurrentSession(queryClient, originalId, context.generation)) return
+      const recommendationKey = ['recommendations', originalId]
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: gameLibraryContextKey(originalId) }),
+        queryClient.cancelQueries({ queryKey: recommendationKey }),
+      ])
+      if (!isCurrentSession(queryClient, originalId, context.generation)) return
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['steam-library', originalId] }),
-        queryClient.invalidateQueries({ queryKey: ['recommendations', originalId] }),
+        queryClient.invalidateQueries({ queryKey: recommendationKey }),
+        queryClient.invalidateQueries({ queryKey: gameLibraryContextKey(originalId) }),
       ])
     },
   })
@@ -40,13 +61,14 @@ export function useSyncSteamLibrary(steamId: string) {
   const isPending = states.some((entry) => entry.status === 'pending')
 
   function sync() {
+    if (!isCurrentSession(queryClient, id, generation)) return
     if (!validLibrarySteamId(id)) return
     // Check the cache at click time too, so rapid clicks cannot start duplicate work.
     if (
       queryClient.getMutationCache().findAll({ mutationKey, exact: true, status: 'pending' }).length
     )
       return
-    mutation.mutate(id)
+    mutation.mutate({ steamId: id, generation })
   }
 
   return {

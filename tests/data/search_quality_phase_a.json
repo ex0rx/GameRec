@@ -1,0 +1,188 @@
+[
+  {
+    "query": "fps",
+    "category": "terminology",
+    "labels": {"730": 3, "782330": 3, "1172470": 3, "1237970": 3, "379720": 3, "581320": 3, "2021910": 1, "570": 0}
+  },
+  {
+    "query": "first person shooter",
+    "category": "terminology",
+    "labels": {"730": 3, "782330": 3, "1172470": 3, "1237970": 3, "379720": 3, "581320": 3, "2021910": 1, "570": 0}
+  },
+  {
+    "query": "soulslike",
+    "category": "terminology",
+    "labels": {"1245620": 3, "374320": 3, "1627720": 3, "814380": 2, "2322010": 1}
+  },
+  {
+    "query": "rpg",
+    "category": "terminology",
+    "labels": {"1086940": 3, "1091500": 3, "292030": 3, "489830": 3, "1245620": 3, "1229240": 3, "1145360": 1, "730": 0}
+  },
+  {
+    "query": "roguelike",
+    "category": "terminology",
+    "labels": {"250900": 3, "1145360": 3, "646570": 3, "588650": 3, "632360": 3, "1942280": 2, "1245620": 0}
+  },
+  {
+    "query": "metroidvania",
+    "category": "terminology",
+    "labels": {"367520": 3, "1057090": 3, "588650": 2, "1147560": 1, "646570": 0}
+  },
+  {
+    "query": "mmorpg",
+    "category": "terminology",
+    "labels": {"39210": 3, "306130": 3, "1284210": 3, "1599340": 3, "1085660": 1, "1086940": 0}
+  },
+  {
+    "query": "tps",
+    "category": "terminology",
+    "labels": {"230410": 3, "1649240": 3, "870780": 3, "578080": 2, "391220": 2, "782330": 0}
+  },
+  {
+    "query": "action rpg",
+    "category": "terminology",
+    "labels": {"1245620": 3, "2344520": 3, "219990": 3, "238960": 3, "2322010": 2, "1086940": 1}
+  },
+  {
+    "query": "competitive fps",
+    "category": "descriptive",
+    "labels": {"730": 3, "1172470": 3, "359550": 3, "1962663": 2, "440": 2, "581320": 2, "2021910": 1, "782330": 1}
+  },
+  {
+    "query": "single player fps story",
+    "category": "descriptive",
+    "labels": {"1237970": 3, "286690": 3, "412020": 3, "220": 3, "782330": 2, "1229490": 1, "730": 0}
+  },
+  {
+    "query": "open world survival crafting",
+    "category": "descriptive",
+    "labels": {"892970": 3, "1623730": 3, "1326470": 3, "962130": 3, "648800": 2, "1604030": 2, "1174180": 1}
+  },
+  {
+    "query": "turn based rpg",
+    "category": "descriptive",
+    "labels": {"1086940": 3, "435150": 3, "1229240": 3, "2186680": 3, "760060": 2, "646570": 1, "1091500": 0}
+  },
+  {
+    "query": "Story-driven first-person shooter",
+    "category": "descriptive",
+    "labels": {"1237970": 3, "286690": 3, "412020": 3, "220": 3, "782330": 2, "730": 0}
+  },
+  {
+    "query": "Cooperative monster hunting",
+    "category": "descriptive",
+    "labels": {"582010": 3, "1446780": 3, "892970": 1, "760060": 0}
+  },
+  {
+    "query": "Turn-based fantasy RPG with character builds and a branching story",
+    "category": "descriptive",
+    "labels": {"1086940": 3, "435150": 3, "1229240": 2, "2186680": 1, "292030": 1}
+  },
+  {
+    "query": "Fast-paced roguelike combat with different builds each run",
+    "category": "descriptive",
+    "labels": {"1145360": 3, "588650": 3, "632360": 3, "1942280": 2, "1147560": 2, "646570": 1}
+  },
+  {
+    "query": "Tactical multiplayer shooter with planning and team coordination",
+    "category": "descriptive",
+    "labels": {"359550": 3, "730": 3, "581320": 3, "1144200": 2, "550650": 2, "1172470": 1}
+  },
+  {
+    "query": "Open-world adventure with a strong story and lots of exploration",
+    "category": "descriptive",
+    "labels": {"1174180": 3, "292030": 3, "1091500": 3, "489830": 2, "1245620": 2, "1326470": 1}
+  },
+  {
+    "query": "Play with friends, build a base and survive a hostile world",
+    "category": "descriptive",
+    "labels": {"892970": 3, "1326470": 3, "962130": 3, "648800": 3, "1623730": 2, "1604030": 2}
+  },
+  {
+    "query": "A dark fantasy action game with challenging boss fights and precise dodging",
+    "category": "descriptive",
+    "labels": {"374320": 3, "1245620": 3, "1627720": 3, "814380": 2, "2322010": 2, "1145360": 1}
+  },
+  {
+    "query": "Fast-paced arena shooter with a single-player campaign and big weapons",
+    "category": "descriptive",
+    "labels": {"782330": 3, "379720": 3, "1229490": 3, "1237970": 2, "730": 0}
+  },
+  {
+    "query": "Counter-Strike 2",
+    "category": "title",
+    "labels": {"730": 3, "359550": 1, "1172470": 1},
+    "exact_app_id": 730
+  },
+  {
+    "query": "DOOM Eternal",
+    "category": "title",
+    "labels": {"782330": 3, "379720": 2, "1229490": 1, "730": 0},
+    "exact_app_id": 782330
+  },
+  {
+    "query": "Baldur's Gate 3",
+    "category": "title",
+    "labels": {"1086940": 3, "435150": 1, "1229240": 1},
+    "exact_app_id": 1086940
+  },
+  {
+    "query": "FPS Chess",
+    "category": "title",
+    "labels": {"2021910": 3, "730": 0, "782330": 0},
+    "exact_app_id": 2021910
+  },
+  {
+    "query": "Risk of Rain 2",
+    "category": "title",
+    "labels": {"632360": 3, "1649240": 1, "1145360": 1},
+    "exact_app_id": 632360
+  },
+  {
+    "query": "Cyberpunk 2077",
+    "category": "title",
+    "labels": {"1091500": 3, "238010": 1, "292030": 1},
+    "exact_app_id": 1091500
+  },
+  {
+    "query": "Half-Life series",
+    "category": "franchise",
+    "labels": {"70": 3, "220": 3, "546560": 3, "50": 2, "286690": 0}
+  },
+  {
+    "query": "Monster Hunter games",
+    "category": "franchise",
+    "labels": {"582010": 3, "1446780": 3, "2322010": 0}
+  },
+  {
+    "query": "Resident Evil franchise",
+    "category": "franchise",
+    "labels": {"883710": 3, "2050650": 3, "418370": 3, "1196590": 3, "870780": 0}
+  },
+  {
+    "query": "Total War strategy games",
+    "category": "franchise",
+    "labels": {"1142710": 3, "364360": 3, "779340": 3, "214950": 3, "813780": 1}
+  },
+  {
+    "query": "Factory automation and conveyor-belt logistics",
+    "category": "niche",
+    "labels": {"427520": 3, "526870": 3, "1366540": 3, "1594320": 2, "648800": 0}
+  },
+  {
+    "query": "Stealth immersive sim with multiple ways to solve missions",
+    "category": "niche",
+    "labels": {"403640": 3, "480490": 3, "238010": 3, "870780": 1}
+  },
+  {
+    "query": "Narrative deckbuilding roguelike with turn-based battles",
+    "category": "niche",
+    "labels": {"601840": 3, "1092790": 3, "646570": 2, "1086940": 1}
+  },
+  {
+    "query": "Rhythm-based first-person shooter with combat on the beat",
+    "category": "niche",
+    "labels": {"1061910": 3, "1286350": 3, "782330": 1, "1229490": 1}
+  }
+]

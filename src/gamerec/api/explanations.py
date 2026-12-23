@@ -7,7 +7,9 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gamerec.core.config import settings
 from gamerec.db import get_db
+from gamerec.integrations.groq import ExplanationCapacityError, create_groq_client
 from gamerec.integrations.ollama import (
     OllamaResponseError,
     OllamaTimeoutError,
@@ -38,7 +40,7 @@ async def explain_search_game(
             db, request.steam_app_id, request.search_query
         )
     except SQLAlchemyError as exc:
-        logger.warning("Explanation storage unavailable", exc_info=True)
+        logger.warning("Explanation storage unavailable (%s)", type(exc).__name__)
         raise HTTPException(
             status_code=503, detail="Explanation temporarily unavailable"
         ) from exc
@@ -60,20 +62,31 @@ async def explain_search_game(
             )
 
     try:
-        async with create_ollama_client() as client:
+        create_client = (
+            create_groq_client
+            if settings.explanation_provider == "groq"
+            else create_ollama_client
+        )
+        async with create_client() as client:
             generated = await generate_search_explanation(context, client)
+    except ExplanationCapacityError as exc:
+        raise HTTPException(
+            status_code=429,
+            detail="Explanations are temporarily at capacity",
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from None
     except OllamaTimeoutError as exc:
-        logger.warning("Explanation generation timed out", exc_info=True)
+        logger.warning("Explanation generation timed out")
         raise HTTPException(
             status_code=504, detail="Explanation generation timed out"
         ) from exc
     except OllamaUnavailableError as exc:
-        logger.warning("Explanation model unavailable", exc_info=True)
+        logger.warning("Explanation model unavailable")
         raise HTTPException(
             status_code=503, detail="Explanation temporarily unavailable"
         ) from exc
     except OllamaResponseError as exc:
-        logger.warning("Explanation model returned invalid output", exc_info=True)
+        logger.warning("Explanation model returned invalid output")
         raise HTTPException(
             status_code=502, detail="Invalid response from explanation service"
         ) from exc

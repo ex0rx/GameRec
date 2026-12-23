@@ -1,0 +1,46 @@
+services:
+  - type: web
+    name: gamerec-api
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile.production
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: AUTH_ENABLED
+        value: "true"
+      - key: AUTH_COOKIE_SECURE
+        value: "true"
+      - key: AUTH_PUBLIC_BASE_URL
+        sync: false
+      - key: AUTH_FRONTEND_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: STEAM_API_KEY
+        sync: false
+      - key: QDRANT_URL
+        sync: false
+      - key: QDRANT_API_KEY
+        sync: false
+      - key: QDRANT_GAME_COLLECTION
+        sync: false
+      - key: EMBEDDINGS_MODEL_NAME
+        sync: false
+      - key: EMBEDDINGS_MODEL_REVISION
+        sync: false
+      - key: QUERY_EMBEDDING_PROVIDER
+        value: qdrant
+      - key: EXPLANATION_PROVIDER
+        value: groq
+      - key: GROQ_API_KEY
+        sync: false
+      - key: EXPLANATION_CACHE_ENABLED
+        value: "false"
+      - key: LIBRARY_SYNC_CORE_TIMEOUT_SECONDS
+        value: "60"
+      - key: LIBRARY_SYNC_METADATA_TIMEOUT_SECONDS
+        value: "15"

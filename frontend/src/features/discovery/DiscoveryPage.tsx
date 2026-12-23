@@ -5,10 +5,14 @@ import { errorMessage, searchGames } from '../../api/client'
 import type { SearchGame } from '../../api/types'
 import { EmptyState, ErrorState, ResultSkeleton } from '../../components/States'
 import { SearchForm } from './SearchForm'
+import { SavedStatusFailure } from '../saved-games/SaveGameControl'
+import { SavedStatusScope } from '../saved-games/SavedStatusScope'
 import { GameCard } from '../../components/GameCard'
 import { ExplanationDrawer } from './ExplanationDrawer'
-import { readSearchState, searchParams, validateSearch } from './searchState'
+import { clearSearchFilters, describeSearchFilters, readSearchState, searchParams, validateSearch } from './searchState'
 import type { SearchState } from './searchState'
+import { discoverSearchEnabled } from './discoverSearchEnabled'
+import './discovery.css'
 
 interface Selection {
   game: SearchGame
@@ -18,11 +22,25 @@ interface Selection {
 }
 
 export function DiscoveryPage() {
+  if (discoverSearchEnabled) return <DiscoverySearch />
+
+  return (
+    <div className="discovery-content discover-page">
+      <div className="page-heading">
+        <h1>Discover</h1>
+        <p>Natural-language search is paused. You can still search by game title above.</p>
+      </div>
+    </div>
+  )
+}
+
+function DiscoverySearch() {
   const [params, setParams] = useSearchParams()
   const state = readSearchState(params)
   const submitted = params.has('query')
   const validation = submitted ? validateSearch(state) : null
   const requestParams = searchParams(state)
+  const appliedFilters = Array.from(new Set(describeSearchFilters(state)))
   const [selection, setSelection] = useState<Selection | null>(null)
   const results = useQuery({
     queryKey: ['search', requestParams.toString()],
@@ -42,21 +60,12 @@ export function DiscoveryPage() {
 
   const activeSelection =
     selection?.query === state.query.trim() && !results.isFetching ? selection : null
+  const clearAppliedFilters = appliedFilters.length ? () => submit(clearSearchFilters(state)) : undefined
 
   return (
     <>
-      <header className="page-header" data-has-search={submitted}>
-        <div className="breadcrumb">
-          GameRec <span>/</span> Discover
-        </div>
-        <span className="header-caption">Games, in your own words.</span>
-      </header>
-      <div className={`discovery-content${submitted ? ' has-search' : ''}`}>
-        <div className="page-heading">
-          <span className="small-label">Discover</span>
-          <h1>Search games.</h1>
-          <p>Less scrolling. More of what you’re looking for.</p>
-        </div>
+      <div className={`discovery-content discover-page${submitted ? ' has-search' : ''}`}>
+        <h1 className="sr-only">Discover</h1>
         <SearchForm
           key={params.toString()}
           initialState={state}
@@ -80,8 +89,19 @@ export function DiscoveryPage() {
                   </span>
                 )}
               </div>
-              <span>Ordered for your search</span>
             </div>
+            {appliedFilters.length > 0 && (
+              <div className="applied-filters">
+                <ul aria-label="Applied filters">
+                  {appliedFilters.map((filter) => <li key={filter}>{filter}</li>)}
+                </ul>
+                {results.data?.games.length !== 0 && (
+                  <button className="text-button" type="button" onClick={clearAppliedFilters}>
+                    Clear filters and search again
+                  </button>
+                )}
+              </div>
+            )}
             {results.isFetching || results.isPending ? (
               <ResultSkeleton />
             ) : results.isError ? (
@@ -92,24 +112,19 @@ export function DiscoveryPage() {
                 }}
               />
             ) : results.data && results.data.games.length === 0 ? (
-              <EmptyState />
+              <EmptyState onClearFilters={clearAppliedFilters} />
             ) : (
               results.data && (
-                <>
+                <SavedStatusScope gameIds={results.data.games.map((game) => game.steam_app_id)}>
+                  <SavedStatusFailure />
                   <div className="game-grid">
                     {results.data.games.map((game, index) => (
                       <GameCard
                         key={game.steam_app_id}
                         game={game}
                         position={index + 1}
-                        onInspect={(trigger) =>
-                          setSelection({
-                            game,
-                            query: state.query.trim(),
-                            explain: false,
-                            trigger,
-                          })
-                        }
+                        matchedTags={game.matched_tags}
+                        showPreviewFacts={index < 3}
                         onExplain={(trigger) =>
                           setSelection({
                             game,
@@ -125,15 +140,11 @@ export function DiscoveryPage() {
                     Results come from the currently indexed Steam catalogue. Not every Steam game is
                     indexed.
                   </p>
-                </>
+                </SavedStatusScope>
               )
             )}
           </section>
         )}
-        <footer className="discovery-footer">
-          <span>GameRec</span>
-          <span>Find something worth playing.</span>
-        </footer>
       </div>
       {activeSelection && (
         <ExplanationDrawer

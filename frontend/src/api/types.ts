@@ -1,4 +1,39 @@
 /** Wire contracts from GameRec's existing FastAPI schemas. */
+export interface CurrentUser {
+  steamid64: string
+}
+
+export interface TitleSuggestion {
+  steam_app_id: number
+  name: string
+}
+
+export interface TitleSuggestionsResponse {
+  suggestions: TitleSuggestion[]
+}
+
+export interface GameDetails {
+  steam_app_id: number
+  name: string
+  short_description: string | null
+  genres: string[]
+  categories: string[]
+  release_date: string | null
+  developers: string[]
+  publishers: string[]
+  review_score_desc: string | null
+  total_reviews: number | null
+}
+
+export interface GameLibraryContext {
+  steam_app_id: number
+  owned: boolean
+  playtime_forever_minutes: number | null
+  playtime_2weeks_minutes: number | null
+  preference: GamePreference | null
+  preference_writes_allowed: boolean
+}
+
 export interface SearchGame {
   steam_app_id: number
   name: string
@@ -6,6 +41,7 @@ export interface SearchGame {
   popularity_score: number
   review_quality: number
   hybrid_score: number
+  matched_tags?: string[]
 }
 
 export interface SearchGamesResponse {
@@ -56,6 +92,14 @@ export interface RecommendationResponse {
   games: RecommendedGame[]
 }
 
+export interface RecommendationExplanationResponse {
+  steam_app_id: number
+  game_name: string | null
+  explanation: string
+  matching_features: string[]
+  related_games: { steam_app_id: number; name: string | null }[]
+}
+
 export interface LibraryOptions {
   limit?: number
   offset?: number
@@ -96,4 +140,23 @@ export interface LibrarySyncResponse {
   total_games: number
   library_last_synced_at: string
   metadata_enrichment: 'complete' | 'partial'
+}
+
+export interface SavedGame {
+  steam_app_id: number
+  name: string
+  genres: string[]
+  release_date: string | null
+  created_at: string
+}
+
+export interface SavedGamesResponse {
+  total: number
+  limit: number
+  offset: number
+  games: SavedGame[]
+}
+
+export interface SavedGameStatus {
+  saved_app_ids: number[]
 }

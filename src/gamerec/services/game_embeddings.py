@@ -89,6 +89,8 @@ async def save_game_embeddings(
     input_hashes: dict[int, str],
     model_name: str,
     model_revision: str,
+    *,
+    overwrite_existing: bool = True,
 ) -> int:
     if not embeddings:
         return 0
@@ -112,12 +114,21 @@ async def save_game_embeddings(
 
     statement = insert(GameEmbedding).values(game_embedding_rows)
 
+    keys = [
+        GameEmbedding.steam_app_id,
+        GameEmbedding.model_name,
+        GameEmbedding.model_revision,
+    ]
+    if not overwrite_existing:
+        result = await db.execute(
+            statement.on_conflict_do_nothing(index_elements=keys).returning(
+                GameEmbedding.steam_app_id
+            )
+        )
+        return len(result.scalars().all())
+
     statement = statement.on_conflict_do_update(
-        index_elements=[
-            GameEmbedding.steam_app_id,
-            GameEmbedding.model_name,
-            GameEmbedding.model_revision,
-        ],
+        index_elements=keys,
         set_={
             "input_hash": statement.excluded.input_hash,
             "embedding": statement.excluded.embedding,
@@ -213,6 +224,7 @@ async def process_game_embeddings(
         "skipped": processed - generated,
     }
 
+
 async def get_game_embedding_vector(
     db: AsyncSession,
     steam_app_id: int,
@@ -220,8 +232,8 @@ async def get_game_embedding_vector(
     """
     Retrieve the embedding vector for a specific game based on its Steam App ID.
     Returns:
-        list[float] | None: The embedding vector if found, otherwise None.    
-    
+        list[float] | None: The embedding vector if found, otherwise None.
+
     """
     statement = select(GameEmbedding.embedding).where(
         GameEmbedding.steam_app_id == steam_app_id,

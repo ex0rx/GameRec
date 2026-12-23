@@ -4,31 +4,30 @@ import type { LibraryGame } from '../../api/types'
 import { formatPlaytime } from './playtime'
 import { GamePreferenceControls } from './GamePreferenceControls'
 import { preferenceLabel } from './preference'
+import { GameDetailsLink } from '../games/GameDetailsLink'
 
 export function LibraryGameRow({
   game,
   steamId,
   preferencesAllowed,
-  onInspect,
 }: {
   game: LibraryGame
   steamId: string
   preferencesAllowed: boolean
-  onInspect: (trigger: HTMLElement) => void
 }) {
   const title = game.name.trim() || `Steam app ${game.steam_app_id}`
   return (
     <article className="library-game-row" data-steam-app-id={game.steam_app_id}>
-      <button
+      <GameDetailsLink
         className="game-cover-button"
-        aria-label={`Inspect ${title}`}
-        onClick={(event) => onInspect(event.currentTarget)}
+        aria-label={`View details for ${title}`}
+        appId={game.steam_app_id}
       >
         <Artwork appId={game.steam_app_id} name={title} />
-      </button>
+      </GameDetailsLink>
       <div className="library-game-info">
         <h3>
-          <button onClick={(event) => onInspect(event.currentTarget)}>{title}</button>
+          <GameDetailsLink appId={game.steam_app_id}>{title}</GameDetailsLink>
         </h3>
         <dl className="library-playtime">
           <div>
@@ -42,7 +41,7 @@ export function LibraryGameRow({
             </div>
           )}
         </dl>
-        {import.meta.env.DEV && preferencesAllowed ? (
+        {preferencesAllowed ? (
           <GamePreferenceControls
             key={`${steamId}:${game.steam_app_id}`}
             steamId={steamId}
